@@ -11,6 +11,7 @@ use App\Models\AssignmentQuestion;
 use App\Models\AssignmentSubmission;
 use App\Models\Course;
 use App\Models\Department;
+use App\Models\OneCreditCourse;
 use App\Models\Program;
 use App\Models\User;
 use Illuminate\Http\Request;
@@ -28,7 +29,7 @@ class StaffAssignmentController extends Controller
 
         $assignedCourses = $this->getStaffEligibleCourses($user);
 
-        $query = Assignment::with(['course.enrollments', 'questions', 'submissions.student'])->withCount('assignedStudents');
+        $query = Assignment::with(['course.enrollments', 'oneCreditCourse.enrollments', 'questions', 'submissions.student'])->withCount('assignedStudents');
 
         if (!$isGlobalAdmin) {
             $query->where('staff_id', $user->id);
@@ -36,7 +37,12 @@ class StaffAssignmentController extends Controller
 
         // Filters
         if ($request->filled('course_id')) {
-            $query->where('course_id', $request->course_id);
+            $filterCourse = (string) $request->course_id;
+            if (str_starts_with($filterCourse, 'occ-')) {
+                $query->where('one_credit_course_id', (int) substr($filterCourse, 4));
+            } else {
+                $query->where('course_id', $filterCourse);
+            }
         }
 
         if ($request->filled('status')) {
@@ -55,6 +61,10 @@ class StaffAssignmentController extends Controller
                 $q->where('title', 'like', "%{$search}%")
                   ->orWhere('description', 'like', "%{$search}%")
                   ->orWhereHas('course', function ($cq) use ($search) {
+                      $cq->where('name', 'like', "%{$search}%")
+                         ->orWhere('code', 'like', "%{$search}%");
+                  })
+                  ->orWhereHas('oneCreditCourse', function ($cq) use ($search) {
                       $cq->where('name', 'like', "%{$search}%")
                          ->orWhere('code', 'like', "%{$search}%");
                   });
@@ -97,9 +107,12 @@ class StaffAssignmentController extends Controller
 
         $assignedCourses = $this->getStaffEligibleCourses($user);
 
-        $selectedCourseId = $request->get('course_id');
+        $selectedCourseId = $request->filled('one_credit_course_id')
+            ? 'occ-' . $request->get('one_credit_course_id')
+            : $request->get('course_id');
         if (!$selectedCourseId && $assignedCourses->isNotEmpty()) {
-            $selectedCourseId = $assignedCourses->first()->id;
+            $firstCourse = $assignedCourses->first();
+            $selectedCourseId = $firstCourse->select_value ?? (string) $firstCourse->id;
         }
 
         $programs = $this->getStaffEligiblePrograms($user, $assignedCourses);
@@ -127,7 +140,11 @@ class StaffAssignmentController extends Controller
         $user = Auth::user();
         $isGlobalAdmin = in_array($user->role, ['sa', 'admin']);
 
-        $course = Course::with(['department'])->findOrFail($course_id);
+        $target = $this->resolveCourseSelection((string) $course_id);
+        $course = $target['model'];
+        if (!$course) {
+            abort(404);
+        }
 
         if (!$this->staffHasCourseAccess($user, $course)) {
             return response()->json(['error' => 'Unauthorized'], 403);
@@ -154,7 +171,8 @@ class StaffAssignmentController extends Controller
 
         if ($request->filled('academic_year') && $request->academic_year !== 'all') {
             $yearVal = $request->academic_year;
-            $courseYearMatches = $course->year && ((string)$course->year === (string)$yearVal);
+            $courseYear = $course->year ?? null;
+            $courseYearMatches = $courseYear && ((string)$courseYear === (string)$yearVal);
 
             $query->whereHas('profile', function ($q) use ($yearVal, $courseYearMatches) {
                 $q->where(function ($sq) use ($yearVal, $courseYearMatches) {
@@ -328,7 +346,7 @@ class StaffAssignmentController extends Controller
                 ->get();
 
             $courseId = $request->input('course_id');
-            $course = $courseId ? Course::find($courseId) : null;
+            $course = $courseId ? ($this->resolveCourseSelection((string) $courseId)['model'] ?? null) : null;
 
             $matchedRegs = $matchedUsers->pluck('username')->map(fn($u) => strtolower(trim($u)))->toArray();
             $unmatched = array_values(array_filter($extractedRegs, fn($r) => !in_array(strtolower(trim($r)), $matchedRegs)));
@@ -621,7 +639,12 @@ class StaffAssignmentController extends Controller
         $isGlobalAdmin = in_array($user->role, ['sa', 'admin']);
 
         $request->validate([
-            'course_id' => 'required|exists:courses,id',
+            'course_id' => ['required', 'string', function ($attribute, $value, $fail) {
+                $target = $this->resolveCourseSelection((string) $value);
+                if (!$target['model']) {
+                    $fail('Please select a valid assigned course.');
+                }
+            }],
             'title' => 'required|string|max:255',
             'description' => 'nullable|string',
             'due_date' => 'required|date',
@@ -639,8 +662,10 @@ class StaffAssignmentController extends Controller
             'questions.*.explanation' => 'nullable|string',
         ]);
 
-        // Verify staff access to course (including 1st year faculty policy)
-        if (!$this->staffHasCourseAccess($user, $request->course_id)) {
+        $targetCourse = $this->resolveCourseSelection((string) $request->course_id);
+
+        // Verify staff access to course (including 1st year faculty policy and one-credit course assignments)
+        if (!$targetCourse['model'] || !$this->staffHasCourseAccess($user, $targetCourse['model'])) {
             return redirect()->back()->withInput()->with('error', 'You are not assigned to teach this course.');
         }
 
@@ -658,7 +683,8 @@ class StaffAssignmentController extends Controller
         }
 
         $assignment = Assignment::create([
-            'course_id' => $request->course_id,
+            'course_id' => $targetCourse['course_id'],
+            'one_credit_course_id' => $targetCourse['one_credit_course_id'],
             'staff_id' => $user->id,
             'title' => $request->title,
             'description' => $request->description ?: 'Multiple Choice Questions (MCQ) Assignment.',
@@ -670,12 +696,7 @@ class StaffAssignmentController extends Controller
 
         if ($type === 'private' && !empty($privateStudentIds)) {
             $assignment->assignedStudents()->sync($privateStudentIds);
-            if ($request->course_id) {
-                $course = Course::find($request->course_id);
-                if ($course) {
-                    $course->enrollments()->syncWithoutDetaching($privateStudentIds);
-                }
-            }
+            $targetCourse['model']->enrollments()->syncWithoutDetaching($privateStudentIds);
         }
 
         if ($request->has('questions') && is_array($request->questions)) {
@@ -757,8 +778,10 @@ class StaffAssignmentController extends Controller
         $targetAssignmentId = null;
 
         if ($formCourseId && $formTitle) {
-            // Verify access (including 1st year faculty policy)
-            if (!$this->staffHasCourseAccess($user, $formCourseId)) {
+            $targetCourse = $this->resolveCourseSelection((string) $formCourseId);
+
+            // Verify access (including 1st year faculty policy and one-credit course assignments)
+            if (!$targetCourse['model'] || !$this->staffHasCourseAccess($user, $targetCourse['model'])) {
                 return redirect()->back()->withInput()->with('error', 'You are not assigned to teach this course.');
             }
 
@@ -767,7 +790,8 @@ class StaffAssignmentController extends Controller
             // Create or get the target assignment
             $targetAssignment = Assignment::firstOrCreate(
                 [
-                    'course_id' => $formCourseId,
+                    'course_id' => $targetCourse['course_id'],
+                    'one_credit_course_id' => $targetCourse['one_credit_course_id'],
                     'title' => $formTitle,
                     'staff_id' => $user->id,
                 ],
@@ -783,12 +807,7 @@ class StaffAssignmentController extends Controller
             if ($type === 'private' && !empty($privateStudentIds)) {
                 $targetAssignment->update(['type' => 'private']);
                 $targetAssignment->assignedStudents()->sync($privateStudentIds);
-                if ($formCourseId) {
-                    $course = Course::find($formCourseId);
-                    if ($course) {
-                        $course->enrollments()->syncWithoutDetaching($privateStudentIds);
-                    }
-                }
+                $targetCourse['model']->enrollments()->syncWithoutDetaching($privateStudentIds);
             }
 
             $targetAssignmentId = $targetAssignment->id;
@@ -902,12 +921,21 @@ class StaffAssignmentController extends Controller
     {
         $this->authorizeStaffAccess($assignment);
 
-        $assignment->load(['course.department', 'course.enrollments.profile.program', 'questions', 'submissions.student.profile', 'submissions.answers.question', 'assignedStudents.profile.program']);
+        $assignment->load([
+            'course.department',
+            'course.enrollments.profile.program',
+            'oneCreditCourse.department',
+            'oneCreditCourse.enrollments.profile.program',
+            'questions',
+            'submissions.student.profile',
+            'submissions.answers.question',
+            'assignedStudents.profile.program',
+        ]);
 
         if ($assignment->isPrivate()) {
             $enrolledStudents = $assignment->assignedStudents;
         } else {
-            $enrolledStudents = $assignment->course->enrollments;
+            $enrolledStudents = $assignment->effective_course?->enrollments ?? collect();
         }
         $submissionsByStudent = $assignment->submissions->keyBy('student_id');
         $totalEnrolled = $enrolledStudents->count();
@@ -932,9 +960,18 @@ class StaffAssignmentController extends Controller
     {
         $this->authorizeStaffAccess($assignment);
 
-        $assignment->load(['course.department', 'course.enrollments.profile', 'questions', 'submissions.student.profile', 'submissions.answers.question']);
+        $assignment->load([
+            'course.department',
+            'course.enrollments.profile',
+            'oneCreditCourse.department',
+            'oneCreditCourse.enrollments.profile',
+            'questions',
+            'submissions.student.profile',
+            'submissions.answers.question',
+        ]);
 
-        $filename = 'Assignment_Responses_' . Str::slug($assignment->course->code . '_' . $assignment->title) . '_' . now()->format('Ymd_His') . '.xlsx';
+        $courseCode = $assignment->effective_course?->code ?? 'Course';
+        $filename = 'Assignment_Responses_' . Str::slug($courseCode . '_' . $assignment->title) . '_' . now()->format('Ymd_His') . '.xlsx';
 
         return Excel::download(new AssignmentResponsesExport($assignment), $filename);
     }
@@ -1208,8 +1245,8 @@ class StaffAssignmentController extends Controller
 
         $qText = \Illuminate\Support\Str::limit(strip_tags($question->question_text ?? $question->question ?? ''), 60);
         $assignmentTitle = $assignment->title;
-        $courseCode = $assignment->course->code ?? 'General';
-        $deptId = $assignment->course->department_id ?? null;
+        $courseCode = $assignment->effective_course?->code ?? 'General';
+        $deptId = $assignment->effective_course?->department_id ?? null;
 
         $question->delete();
         $assignment->recalculateMaxMarks();
@@ -1244,28 +1281,53 @@ class StaffAssignmentController extends Controller
         $isGlobalAdmin = in_array($user->role, ['sa', 'admin']);
 
         $assignedCourses = $this->getStaffEligibleCourses($user);
-        if ($assignment->course && !$assignedCourses->contains('id', $assignment->course_id)) {
-            $assignedCourses->push($assignment->course);
+        if ($assignment->oneCreditCourse) {
+            if (!$assignedCourses->contains('select_value', 'occ-' . $assignment->one_credit_course_id)) {
+                $occ = $assignment->oneCreditCourse;
+                $occ->select_value = 'occ-' . $occ->id;
+                $occ->is_one_credit = true;
+                $occ->regulation = null;
+                $assignedCourses->push($occ);
+            }
+        } elseif ($assignment->course && !$assignedCourses->contains('select_value', (string) $assignment->course_id)) {
+            $regular = $assignment->course;
+            $regular->select_value = (string) $regular->id;
+            $regular->is_one_credit = false;
+            $assignedCourses->push($regular);
         }
+        $selectedCourseValue = $assignment->one_credit_course_id
+            ? 'occ-' . $assignment->one_credit_course_id
+            : (string) $assignment->course_id;
         $programs = $this->getStaffEligiblePrograms($user, $assignedCourses);
         $assignedStudents = $assignment->assignedStudents()->with('profile.program')->get();
         $assignedStudentIds = $assignedStudents->pluck('id')->toArray();
 
-        return view('staff.assignments.edit', compact('assignment', 'assignedCourses', 'programs', 'assignedStudents', 'assignedStudentIds'));
+        return view('staff.assignments.edit', compact('assignment', 'assignedCourses', 'selectedCourseValue', 'programs', 'assignedStudents', 'assignedStudentIds'));
     }
 
     public function update(Request $request, Assignment $assignment)
     {
         $this->authorizeStaffAccess($assignment);
 
+        $user = Auth::user();
         $request->validate([
-            'course_id' => 'required|exists:courses,id',
+            'course_id' => ['required', 'string', function ($attribute, $value, $fail) {
+                $target = $this->resolveCourseSelection((string) $value);
+                if (!$target['model']) {
+                    $fail('Please select a valid assigned course.');
+                }
+            }],
             'title' => 'required|string|max:255',
             'description' => 'nullable|string',
             'due_date' => 'required|date',
             'status' => 'required|in:published,draft,closed',
             'type' => 'nullable|in:public,private',
         ]);
+
+        $targetCourse = $this->resolveCourseSelection((string) $request->course_id);
+        if (!$targetCourse['model'] || !$this->staffHasCourseAccess($user, $targetCourse['model'])) {
+            return redirect()->back()->withInput()->with('error', 'You are not assigned to teach this course.');
+        }
 
         $type = $request->input('type', 'public');
         if (!in_array($type, ['public', 'private'])) {
@@ -1281,7 +1343,8 @@ class StaffAssignmentController extends Controller
         }
 
         $assignment->update([
-            'course_id' => $request->course_id,
+            'course_id' => $targetCourse['course_id'],
+            'one_credit_course_id' => $targetCourse['one_credit_course_id'],
             'title' => $request->title,
             'description' => $request->description,
             'due_date' => $request->due_date,
@@ -1292,12 +1355,7 @@ class StaffAssignmentController extends Controller
         if ($type === 'private') {
             if (!empty($privateStudentIds)) {
                 $assignment->assignedStudents()->sync($privateStudentIds);
-                if ($request->course_id) {
-                    $course = Course::find($request->course_id);
-                    if ($course) {
-                        $course->enrollments()->syncWithoutDetaching($privateStudentIds);
-                    }
-                }
+                $targetCourse['model']->enrollments()->syncWithoutDetaching($privateStudentIds);
             }
         } else {
             $assignment->assignedStudents()->detach();
@@ -1313,8 +1371,8 @@ class StaffAssignmentController extends Controller
         $this->authorizeStaffAccess($assignment);
 
         $assignmentTitle = $assignment->title;
-        $courseCode = $assignment->course->code ?? 'General';
-        $deptId = $assignment->course->department_id ?? null;
+        $courseCode = $assignment->effective_course?->code ?? 'General';
+        $deptId = $assignment->effective_course?->department_id ?? null;
         $assignmentId = $assignment->id;
         $submissionsCount = $assignment->submissions->count();
         $questionsCount = $assignment->questions->count();
@@ -1380,11 +1438,40 @@ class StaffAssignmentController extends Controller
             return true;
         }
 
-        if (!$this->staffHasCourseAccess($user, $assignment->course_id)) {
+        $courseRef = $assignment->one_credit_course_id
+            ? ('occ-' . $assignment->one_credit_course_id)
+            : $assignment->course_id;
+        if (!$this->staffHasCourseAccess($user, $courseRef)) {
             abort(403, 'Unauthorized action. You are not assigned to this course.');
         }
 
         return true;
+    }
+
+    protected function resolveCourseSelection(?string $rawValue): array
+    {
+        $rawValue = trim((string) $rawValue);
+        if (str_starts_with($rawValue, 'occ-')) {
+            $occId = (int) substr($rawValue, 4);
+            $occ = $occId > 0 ? OneCreditCourse::with(['department'])->find($occId) : null;
+            return [
+                'is_one_credit' => true,
+                'course_id' => null,
+                'one_credit_course_id' => $occ?->id,
+                'select_value' => $occ ? ('occ-' . $occ->id) : $rawValue,
+                'model' => $occ,
+            ];
+        }
+
+        $courseId = is_numeric($rawValue) ? (int) $rawValue : null;
+        $course = $courseId ? Course::with(['regulation', 'department'])->find($courseId) : null;
+        return [
+            'is_one_credit' => false,
+            'course_id' => $course?->id,
+            'one_credit_course_id' => null,
+            'select_value' => $course ? (string) $course->id : $rawValue,
+            'model' => $course,
+        ];
     }
 
     protected function staffHasCourseAccess(User $user, $course): bool
@@ -1393,12 +1480,21 @@ class StaffAssignmentController extends Controller
             return true;
         }
 
-        if (is_numeric($course)) {
+        if (is_string($course) && str_starts_with($course, 'occ-')) {
+            $course = OneCreditCourse::find((int) substr($course, 4));
+        } elseif (is_numeric($course)) {
             $course = Course::find($course);
         }
 
         if (!$course) {
             return false;
+        }
+
+        if ($course instanceof OneCreditCourse) {
+            return OneCreditCourse::where('id', $course->id)
+                ->where('status', 'active')
+                ->whereHas('faculty', fn($q) => $q->where('users.id', $user->id))
+                ->exists();
         }
 
         // Direct assignment check
@@ -1463,7 +1559,34 @@ class StaffAssignmentController extends Controller
             }
         }
 
-        return $query->with(['regulation', 'department'])->orderBy('code')->get();
+        $regularCourses = $query->with(['regulation', 'department'])->orderBy('code')->get()->map(function ($course) {
+            $course->select_value = (string) $course->id;
+            $course->is_one_credit = false;
+            return $course;
+        });
+
+        $occQuery = OneCreditCourse::where('status', 'active')->with(['department'])->orderBy('code');
+        if (!$isSuperAdmin) {
+            if ($isAdmin) {
+                $deptCode = $user->profile?->departments_id;
+                if ($deptCode) {
+                    $occQuery->where(function ($q) use ($deptCode) {
+                        $q->where('department_id', $deptCode)->orWhereNull('department_id');
+                    });
+                }
+            } else {
+                $occQuery->whereHas('faculty', fn($q) => $q->where('users.id', $user->id));
+            }
+        }
+
+        $oneCreditCourses = $occQuery->get()->map(function ($occ) {
+            $occ->select_value = 'occ-' . $occ->id;
+            $occ->is_one_credit = true;
+            $occ->regulation = null;
+            return $occ;
+        });
+
+        return $regularCourses->concat($oneCreditCourses);
     }
 
     protected function getStaffEligiblePrograms(User $user, $assignedCourses = null)

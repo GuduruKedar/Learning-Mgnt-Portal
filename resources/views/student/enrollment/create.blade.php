@@ -25,9 +25,20 @@
         <!-- Main Scrollable Content -->
         <main class="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8 bg-slate-50/70">
             <div class="w-full space-y-6">
-                <div>
-                    <h2 class="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">Course Enrollment</h2>
-                    <p class="mt-1 text-sm text-slate-500">Select your regulation, year, and semester to view and enroll in available courses.</p>
+                <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                    <div>
+                        <h2 class="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">Course Enrollment</h2>
+                        <p class="mt-1 text-sm text-slate-500">Select your regulation, year, and semester to view and enroll in available courses.</p>
+                    </div>
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <a href="{{ route('student.courses.index') }}" class="inline-flex items-center gap-1.5 text-xs font-bold text-slate-700 hover:text-indigo-700 bg-white px-3.5 py-2 rounded-xl border border-slate-200 shadow-2xs hover:shadow transition-all">
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"></path></svg>
+                            <span>Back to My Courses</span>
+                        </a>
+                        <a href="{{ route('dashboard') }}" class="inline-flex items-center gap-1.5 text-xs font-bold text-indigo-600 hover:text-indigo-800 bg-white px-3.5 py-2 rounded-xl border border-slate-200 shadow-2xs hover:shadow transition-all">
+                            <span>Dashboard</span>
+                        </a>
+                    </div>
                 </div>
 
                 @if(session('success'))

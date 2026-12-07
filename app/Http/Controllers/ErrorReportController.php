@@ -72,34 +72,36 @@ class ErrorReportController extends Controller
             ]
         );
 
-        // 2. Admin notification recipient email (web@vignan.ac.in)
-        $recipients = config('mail.admin_alert_email', 'web@vignan.ac.in');
-
-        // 3. Dispatch notification email to admin
+        // 2. Admin notification email dispatch (only when error_alerts_enabled is true)
         $emailSent = false;
-        try {
-            Mail::to($recipients)->send(new ServerErrorReported([
-                'status_code'       => $statusCode,
-                'error_message'     => $errorMessage,
-                'url'               => $errorUrl,
-                'user_note'         => $userNotes,
-                'user_name'         => $userName,
-                'user_email'        => $userEmail,
-                'user_role'         => $userRole,
-                'ip'                => $ip,
-                'user_agent'        => $userAgent,
-                'reported_at'       => now()->format('M d, Y h:i A'),
-                'activity_log_id'   => $activityLog?->id,
-                'activity_logs_url' => url('/activity-logs'),
-            ]));
-            $emailSent = true;
-        } catch (\Throwable $mailException) {
-            Log::warning('ErrorReportController: Mail delivery failed: ' . $mailException->getMessage());
+        if (config('mail.error_alerts_enabled', false)) {
+            $recipients = config('mail.admin_alert_email', 'web@vignan.ac.in');
+            try {
+                Mail::to($recipients)->send(new ServerErrorReported([
+                    'status_code'       => $statusCode,
+                    'error_message'     => $errorMessage,
+                    'url'               => $errorUrl,
+                    'user_note'         => $userNotes,
+                    'user_name'         => $userName,
+                    'user_email'        => $userEmail,
+                    'user_role'         => $userRole,
+                    'ip'                => $ip,
+                    'user_agent'        => $userAgent,
+                    'reported_at'       => now()->format('M d, Y h:i A'),
+                    'activity_log_id'   => $activityLog?->id,
+                    'activity_logs_url' => url('/activity-logs'),
+                ]));
+                $emailSent = true;
+            } catch (\Throwable $mailException) {
+                Log::warning('ErrorReportController: Mail delivery failed: ' . $mailException->getMessage());
+            }
         }
 
         return response()->json([
             'status'     => 'success',
-            'message'    => 'Thank you! The error report has been sent to the administrator (web@vignan.ac.in) and logged in the system.',
+            'message'    => $emailSent
+                ? 'Thank you! The error report has been sent to the administrator and logged in the system.'
+                : 'Thank you! The error report has been logged in the system.',
             'email_sent' => $emailSent,
             'log_id'     => $activityLog?->id,
         ]);

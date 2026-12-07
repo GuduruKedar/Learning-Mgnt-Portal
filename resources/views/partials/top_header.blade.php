@@ -19,7 +19,9 @@
     </div>
     <div class="flex items-center gap-1.5 sm:gap-3 shrink-0">
         @include('partials.theme_toggle')
-        @include('partials.notifications_dropdown')
+        @if(!Auth::check() || Auth::user()->role !== 'stu')
+            @include('partials.notifications_dropdown')
+        @endif
         @include('partials.profile_dropdown')
     </div>
 </header>

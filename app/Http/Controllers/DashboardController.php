@@ -166,8 +166,19 @@ class DashboardController extends Controller
                 ])
                 ->get();
 
+            $assignedOneCreditCourses = \App\Models\OneCreditCourse::where('status', 'active')
+                ->whereHas('faculty', fn($q) => $q->where('users.id', $user->id))
+                ->with(['department'])
+                ->withCount([
+                    'students',
+                    'materials' => fn($q) => $q->where('staff_id', $user->id),
+                    'assignments' => fn($q) => $q->where('staff_id', $user->id),
+                ])
+                ->orderBy('code', 'asc')
+                ->get();
+
             $assignedCourseIds = $assignedCourses->pluck('id');
-            $coursesToTeachCount = $assignedCourses->count();
+            $coursesToTeachCount = $assignedCourses->count() + $assignedOneCreditCourses->count();
 
             // Materials Uploaded Query (uploaded by this faculty)
             $materialsQuery = \App\Models\CourseMaterial::where('staff_id', $user->id);
@@ -201,6 +212,7 @@ class DashboardController extends Controller
                 'departmentStudentsCount',
                 'departmentStaffCount', 
                 'assignedCourses',
+                'assignedOneCreditCourses',
                 'facultyAssignments',
                 'facultyMaterials',
                 'coursesToTeachCount',
@@ -237,23 +249,41 @@ class DashboardController extends Controller
             $departmentCoursesCount = $departmentCoursesQuery->count();
             $departmentCourses = (clone $departmentCoursesQuery)->latest()->take(5)->get();
 
-            // Enrolled Courses (Regular + Civil Services if enrolled)
-            $regularEnrolledCourses = $student->enrolledCourses()->latest()->get();
+            // Enrolled Courses (Regular + Civil Services if enrolled + Active One Credit Courses)
+            $regularEnrolledCourses = $student->enrolledCourses()->latest()->get()->map(function ($c) {
+                $c->is_one_credit = false;
+                return $c;
+            });
             $civilCourses = collect();
             if ($student->isCivilServicesEnrolled()) {
-                $civilCourses = \App\Models\Course::where('department_id', 'dep_cs')->latest()->get();
+                $civilCourses = \App\Models\Course::where('department_id', 'dep_cs')->latest()->get()->map(function ($c) {
+                    $c->is_one_credit = false;
+                    return $c;
+                });
             }
-            $allEnrolledCourses = $regularEnrolledCourses->concat($civilCourses);
+            $enrolledOneCreditCourses = $student->enrolledOneCreditCourses()
+                ->where('status', 'active')
+                ->orderBy('code')
+                ->get()
+                ->map(function ($occ) {
+                    $occ->is_one_credit = true;
+                    return $occ;
+                });
+
+            $enrolledCourseIds = $regularEnrolledCourses->concat($civilCourses)->pluck('id');
+            $enrolledOccIds = $enrolledOneCreditCourses->pluck('id');
+            $allEnrolledCourses = $regularEnrolledCourses->concat($civilCourses)->concat($enrolledOneCreditCourses);
             $enrolledCoursesCount = $allEnrolledCourses->count();
-            $enrolledCourses = $allEnrolledCourses->take(5); 
+            $enrolledCourses = $allEnrolledCourses->take(5);
 
-            $enrolledCourseIds = $allEnrolledCourses->pluck('id');
-
-            // Recently Uploaded Materials (for enrolled courses or department)
-            $recentMaterialsQuery = \App\Models\CourseMaterial::with(['course.department', 'staff'])
-                ->where(function($q) use ($enrolledCourseIds, $department) {
+            // Recently Uploaded Materials (for enrolled courses, one-credit courses, or department)
+            $recentMaterialsQuery = \App\Models\CourseMaterial::with(['course.department', 'oneCreditCourse.department', 'staff'])
+                ->where(function($q) use ($enrolledCourseIds, $enrolledOccIds, $department) {
                     if ($enrolledCourseIds->isNotEmpty()) {
                         $q->whereIn('course_id', $enrolledCourseIds);
+                    }
+                    if ($enrolledOccIds->isNotEmpty()) {
+                        $q->orWhereIn('one_credit_course_id', $enrolledOccIds);
                     }
                     if ($department) {
                         $q->orWhereHas('course', function($sq) use ($department) {

@@ -66,13 +66,13 @@ class CourseMaterialController extends Controller
 
         // Fetch all assignments for assigned courses (only own created assignments for faculty)
         $assignments = \App\Models\Assignment::where('staff_id', $user->id)
-            ->with(['course', 'questions'])
+            ->with(['course', 'oneCreditCourse', 'questions'])
             ->withCount('submissions')
             ->latest()
             ->get();
 
         $recentUploads = CourseMaterial::where('staff_id', $user->id)
-            ->with('course')
+            ->with(['course', 'oneCreditCourse'])
             ->latest()
             ->take(6)
             ->get();
@@ -196,6 +196,79 @@ class CourseMaterialController extends Controller
         ));
     }
 
+    /**
+     * Course Hub (Study Materials, Assessments, Enrolled Students) for an assigned One Credit Course.
+     */
+    public function oneCreditCourseHub(Request $request, $course_id)
+    {
+        $user = Auth::user();
+        if (!in_array($user->role, ['sta', 'admin', 'sa'])) {
+            abort(403);
+        }
+
+        $course = \App\Models\OneCreditCourse::with([
+            'department.school',
+            'faculty.profile',
+            'enrollments.profile.department',
+            'enrollments.profile.program',
+        ])->findOrFail($course_id);
+
+        $isAssigned = $course->faculty->contains($user->id);
+        $isPrivileged = in_array($user->role, ['sa', 'admin']);
+
+        if (!$isAssigned && !$isPrivileged) {
+            abort(403, 'You do not have permission to access this one credit course.');
+        }
+
+        if ($user->role === 'admin' && !empty($user->profile?->departments_id) && !empty($course->department_id) && $course->department_id !== $user->profile?->departments_id) {
+            abort(403, 'You do not have permission to access courses outside your department.');
+        }
+
+        $materials = \App\Services\CacheService::getOneCreditCourseMaterials($course_id);
+        if ($user->role === 'sta') {
+            $materials = $materials->where('staff_id', $user->id);
+        }
+
+        $assignedCourses = $user->role === 'sta'
+            ? $user->courses()->withCount(['materials' => fn($q) => $q->where('staff_id', $user->id), 'assignments' => fn($q) => $q->where('staff_id', $user->id)])->orderBy('code')->get()
+            : collect();
+
+        $totalMaterialsCount = $materials->count();
+        $filesCount = $materials->where('type', 'file')->count();
+        $linksCount = $materials->where('type', 'link')->count();
+
+        $assignmentsQuery = \App\Models\Assignment::where('one_credit_course_id', $course_id);
+        if ($user->role === 'sta') {
+            $assignmentsQuery->where('staff_id', $user->id);
+        }
+        $assignments = $assignmentsQuery
+            ->with(['questions'])
+            ->withCount('submissions')
+            ->latest()
+            ->get();
+
+        $totalAssignmentsCount = $assignments->count();
+        $activeAssignmentsCount = $assignments->where('status', '!=', 'draft')->count();
+        $draftAssignmentsCount = $assignments->where('status', 'draft')->count();
+        $enrolledStudentsCount = $course->enrollments ? $course->enrollments->count() : 0;
+        $isOneCreditCourse = true;
+
+        return view('staff.course_materials', compact(
+            'course',
+            'materials',
+            'assignedCourses',
+            'assignments',
+            'totalMaterialsCount',
+            'filesCount',
+            'linksCount',
+            'totalAssignmentsCount',
+            'activeAssignmentsCount',
+            'draftAssignmentsCount',
+            'enrolledStudentsCount',
+            'isOneCreditCourse'
+        ));
+    }
+
     public function store(Request $request, $course_id)
     {
         $user = Auth::user();
@@ -204,10 +277,10 @@ class CourseMaterialController extends Controller
         }
 
         $course = Course::findOrFail($course_id);
-        
+
         $isAssigned = $course->staff->contains($user->id);
         $isPrivileged = in_array($user->role, ['sa', 'admin']);
-        
+
         if (!$isAssigned && !$isPrivileged) {
             abort(403, 'You do not have permission to modify this course.');
         }
@@ -215,6 +288,38 @@ class CourseMaterialController extends Controller
         if ($user->role === 'admin' && !empty($user->profile?->departments_id) && $course->department_id !== $user->profile?->departments_id) {
             abort(403, 'You do not have permission to modify courses outside your department.');
         }
+
+        return $this->saveMaterialRecord($request, $course, $user, false);
+    }
+
+    /**
+     * Store a new study material (link or file) for an assigned One Credit Course.
+     */
+    public function storeOneCreditMaterial(Request $request, $course_id)
+    {
+        $user = Auth::user();
+        if (!in_array($user->role, ['sta', 'admin', 'sa'])) {
+            abort(403);
+        }
+
+        $course = \App\Models\OneCreditCourse::findOrFail($course_id);
+
+        $isAssigned = $course->faculty->contains($user->id);
+        $isPrivileged = in_array($user->role, ['sa', 'admin']);
+
+        if (!$isAssigned && !$isPrivileged) {
+            abort(403, 'You do not have permission to modify this one credit course.');
+        }
+
+        if ($user->role === 'admin' && !empty($user->profile?->departments_id) && !empty($course->department_id) && $course->department_id !== $user->profile?->departments_id) {
+            abort(403, 'You do not have permission to modify courses outside your department.');
+        }
+
+        return $this->saveMaterialRecord($request, $course, $user, true);
+    }
+
+    private function saveMaterialRecord(Request $request, $course, $user, bool $isOneCredit)
+    {
 
         $allowedExts = ['pdf', 'doc', 'docx', 'ppt', 'pptx', 'pps', 'ppsx', 'xls', 'xlsx', 'csv', 'txt', 'zip', 'rar', 'png', 'jpg', 'jpeg', 'webp'];
 
@@ -278,7 +383,11 @@ class CourseMaterialController extends Controller
         $request->validate($rules, $messages);
 
         $material = new CourseMaterial();
-        $material->course_id = $course_id;
+        if ($isOneCredit) {
+            $material->one_credit_course_id = $course->id;
+        } else {
+            $material->course_id = $course->id;
+        }
         $material->staff_id = $user->id;
         $material->title = $request->title;
         $material->type = $request->type;
@@ -377,7 +486,11 @@ class CourseMaterialController extends Controller
         }
 
         $material->save();
-        \App\Services\CacheService::invalidateCourseMaterials($course_id);
+        if ($isOneCredit) {
+            \App\Services\CacheService::invalidateOneCreditCourseMaterials($course->id);
+        } else {
+            \App\Services\CacheService::invalidateCourseMaterials($course->id);
+        }
 
         return back()->with('success', 'Course material "' . $material->title . '" uploaded successfully!');
     }
@@ -390,9 +503,12 @@ class CourseMaterialController extends Controller
         }
 
         $material = CourseMaterial::findOrFail($id);
-        $course = $material->course;
+        $isOneCredit = !empty($material->one_credit_course_id);
+        $course = $isOneCredit ? $material->oneCreditCourse : $material->course;
 
-        $isAssigned = $course && $course->staff->contains($user->id);
+        $isAssigned = $course && ($isOneCredit
+            ? $course->faculty->contains($user->id)
+            : $course->staff->contains($user->id));
         $isOwner = $material->staff_id === $user->id;
         $isPrivileged = in_array($user->role, ['sa', 'admin']);
 
@@ -420,7 +536,11 @@ class CourseMaterialController extends Controller
         }
         $material->save();
 
-        \App\Services\CacheService::invalidateCourseMaterials($material->course_id);
+        if ($material->one_credit_course_id) {
+            \App\Services\CacheService::invalidateOneCreditCourseMaterials($material->one_credit_course_id);
+        } elseif ($material->course_id) {
+            \App\Services\CacheService::invalidateCourseMaterials($material->course_id);
+        }
 
         \App\Services\ActivityLogger::log(
             'course_material_allocated',
@@ -451,7 +571,8 @@ class CourseMaterialController extends Controller
         }
 
         $material = CourseMaterial::findOrFail($id);
-        $course = $material->course;
+        $isOneCredit = !empty($material->one_credit_course_id);
+        $course = $isOneCredit ? $material->oneCreditCourse : $material->course;
 
         /*
         // PREVIOUS RESTRICTION: Each faculty can only delete their own uploaded course material
@@ -462,7 +583,9 @@ class CourseMaterialController extends Controller
         */
 
         // Respective assigned faculty, owner, or privileged admin can delete
-        $isAssigned = $course && $course->staff->contains($user->id);
+        $isAssigned = $course && ($isOneCredit
+            ? $course->faculty->contains($user->id)
+            : $course->staff->contains($user->id));
         $isOwner = $material->staff_id === $user->id;
         $isPrivileged = in_array($user->role, ['sa', 'admin']);
 
@@ -505,7 +628,11 @@ class CourseMaterialController extends Controller
             ]
         );
 
-        \App\Services\CacheService::invalidateCourseMaterials($course->id);
+        if ($course && $isOneCredit) {
+            \App\Services\CacheService::invalidateOneCreditCourseMaterials($course->id);
+        } elseif ($course) {
+            \App\Services\CacheService::invalidateCourseMaterials($course->id);
+        }
 
         return back()->with('success', 'Material deleted successfully.');
     }
@@ -534,7 +661,9 @@ class CourseMaterialController extends Controller
         $rawUrl = route('materials.raw', $material->id);
         $downloadUrl = route('materials.download', $material->id);
 
-        $course = $material->course()->with(['department', 'regulation'])->first();
+        $course = $material->one_credit_course_id
+            ? $material->oneCreditCourse()->with(['department'])->first()
+            : $material->course()->with(['department', 'regulation'])->first();
 
         return view('materials.viewer', compact(
             'material',

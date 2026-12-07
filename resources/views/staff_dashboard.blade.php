@@ -149,7 +149,9 @@
                     </div>
 
                     <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-                        @forelse($assignedCourses as $course)
+                        @php $occCourses = $assignedOneCreditCourses ?? collect(); @endphp
+
+                        @foreach($assignedCourses as $course)
                         <div class="group bg-white dark:bg-[#151B23] rounded-xl border border-slate-200/90 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 shadow-[0_1px_3px_rgba(0,0,0,0.04)] hover:shadow-md transition-all duration-200 flex flex-col justify-between overflow-hidden">
                             <!-- Subtle Monochrome/Indigo Top Accent Line -->
                             <div class="h-0.5 bg-slate-200 dark:bg-slate-700 group-hover:bg-indigo-500 transition-colors duration-200"></div>
@@ -233,7 +235,83 @@
                                 </div>
                             </div>
                         </div>
-                        @empty
+                        @endforeach
+
+                        @foreach($occCourses as $occ)
+                        <div class="group bg-white dark:bg-[#151B23] rounded-xl border border-slate-200/80 dark:border-[#273244] hover:border-indigo-300 dark:hover:border-indigo-700 shadow-[0_1px_3px_rgba(0,0,0,0.04)] hover:shadow-md transition-all duration-200 flex flex-col justify-between overflow-hidden">
+                            <div class="h-0.5 bg-slate-200 dark:bg-slate-800 group-hover:bg-indigo-600 transition-colors duration-200"></div>
+
+                            <div class="p-5 flex-1 flex flex-col justify-between">
+                                <div>
+                                    <!-- Badges Header (Code + One Credit Course Label on Left | 1 Credit on Right) -->
+                                    <div class="flex items-center justify-between gap-2 mb-3">
+                                        <div class="flex items-center gap-1.5 flex-wrap min-w-0">
+                                            <a href="{{ route('staff.one_credit_courses.materials', $occ->id) }}" class="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-semibold font-mono tracking-wide bg-indigo-50/80 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-300 border border-indigo-200/70 dark:border-indigo-800/60 hover:bg-indigo-100 transition-colors">
+                                                {{ $occ->code }}
+                                            </a>
+                                            <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-bold bg-purple-50 dark:bg-purple-900/40 text-purple-700 dark:text-purple-300 border border-purple-200/80 dark:border-purple-800">
+                                                One Credit Course
+                                            </span>
+                                        </div>
+
+                                        <span class="inline-flex items-center text-[11px] font-bold text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700 px-2 py-0.5 rounded-md shrink-0">
+                                            {{ $occ->credits ?? 1 }} Credit
+                                        </span>
+                                    </div>
+
+                                    <!-- Course Name (Clickable link to course hub) -->
+                                    <h3 class="text-base font-bold text-slate-900 dark:text-white leading-snug tracking-tight mb-2">
+                                        <a href="{{ route('staff.one_credit_courses.materials', $occ->id) }}" class="hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors flex items-center justify-between group-hover:text-indigo-600 dark:group-hover:text-indigo-400">
+                                            <span>{{ $occ->name }}</span>
+                                            <svg class="w-4 h-4 text-slate-300 dark:text-slate-600 group-hover:text-indigo-600 dark:group-hover:text-indigo-400 group-hover:translate-x-0.5 transition-all shrink-0 ml-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg>
+                                        </a>
+                                    </h3>
+
+                                    <!-- Course Metadata -->
+                                    <div class="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400 font-normal flex-wrap mb-4">
+                                        @if($occ->department)
+                                            <span class="flex items-center gap-1">
+                                                <svg class="w-3.5 h-3.5 text-slate-400 dark:text-slate-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"></path></svg>
+                                                {{ $occ->department->name }}
+                                            </span>
+                                            <span class="text-slate-300 dark:text-slate-700">&bull;</span>
+                                        @endif
+                                        <span>One Credit Course</span>
+                                    </div>
+
+                                    <!-- Clean Minimalist Key Metrics Grid -->
+                                    <div class="grid grid-cols-3 divide-x divide-slate-100 dark:divide-slate-800 bg-slate-50/70 dark:bg-slate-800/40 rounded-lg p-2 border border-slate-100 dark:border-slate-800 text-center mb-4">
+                                        <a href="{{ route('staff.one_credit_courses.materials', $occ->id) }}#materials" class="p-1 rounded hover:bg-white dark:hover:bg-slate-800/80 transition-colors block group/metric" title="View materials uploaded">
+                                            <span class="block text-base font-extrabold text-slate-800 dark:text-slate-200 group-hover/metric:text-emerald-600 dark:group-hover/metric:text-emerald-400 transition-colors">{{ $occ->materials_count ?? 0 }}</span>
+                                            <span class="text-[10px] font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-wider block mt-0.5">Materials</span>
+                                        </a>
+                                        <a href="{{ route('staff.one_credit_courses.materials', $occ->id) }}#assignments" class="p-1 rounded hover:bg-white dark:hover:bg-slate-800/80 transition-colors block group/metric" title="View assessments given">
+                                            <span class="block text-base font-extrabold text-slate-800 dark:text-slate-200 group-hover/metric:text-indigo-600 dark:group-hover/metric:text-indigo-400 transition-colors">{{ $occ->assignments_count ?? 0 }}</span>
+                                            <span class="text-[10px] font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-wider block mt-0.5">Assessments</span>
+                                        </a>
+                                        <a href="{{ route('staff.one_credit_courses.materials', $occ->id) }}#overview" class="p-1 rounded hover:bg-white dark:hover:bg-slate-800/80 transition-colors block group/metric" title="View students enrolled">
+                                            <span class="block text-base font-extrabold text-slate-800 dark:text-slate-200 group-hover/metric:text-slate-900 dark:group-hover/metric:text-white transition-colors">{{ $occ->students_count ?? 0 }}</span>
+                                            <span class="text-[10px] font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-wider block mt-0.5">Students</span>
+                                        </a>
+                                    </div>
+                                </div>
+
+                                <!-- Action Buttons: Subtle Monochrome Style -->
+                                <div class="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
+                                    <a href="{{ route('staff.one_credit_courses.materials', $occ->id) }}#materials" class="flex-1 text-center py-2 px-2.5 text-xs font-semibold text-slate-700 dark:text-slate-200 bg-slate-50 hover:bg-slate-100 dark:bg-slate-800/60 dark:hover:bg-slate-800 border border-slate-200/80 dark:border-slate-700/80 rounded-lg transition-colors flex items-center justify-center gap-1.5 shadow-2xs">
+                                        <svg class="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"></path></svg>
+                                        Materials
+                                    </a>
+                                    <a href="{{ route('staff.one_credit_courses.materials', $occ->id) }}#assignments" class="flex-1 text-center py-2 px-2.5 text-xs font-semibold text-slate-700 dark:text-slate-200 bg-slate-50 hover:bg-slate-100 dark:bg-slate-800/60 dark:hover:bg-slate-800 border border-slate-200/80 dark:border-slate-700/80 rounded-lg transition-colors flex items-center justify-center gap-1.5 shadow-2xs">
+                                        <svg class="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01"></path></svg>
+                                        Assessments
+                                    </a>
+                                </div>
+                            </div>
+                        </div>
+                        @endforeach
+
+                        @if($assignedCourses->isEmpty() && $occCourses->isEmpty())
                         <div class="col-span-full bg-white dark:bg-[#151B23] rounded-xl shadow-2xs border border-slate-200 dark:border-slate-800 p-8 text-center">
                             <div class="w-12 h-12 bg-slate-50 dark:bg-slate-800/60 rounded-xl flex items-center justify-center mx-auto text-slate-400 mb-2 border border-slate-200/60 dark:border-slate-700">
                                 <svg class="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"></path></svg>
@@ -241,7 +319,7 @@
                             <h3 class="text-sm font-bold text-slate-900 dark:text-white">No Assigned Courses</h3>
                             <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">You have not been assigned to any courses yet. Contact your coordinator to allocate courses.</p>
                         </div>
-                        @endforelse
+                        @endif
                     </div>
                 </div>
 
@@ -288,6 +366,58 @@
         </div>
     </div>
 
+    <!-- One Credit Course Enrolled Students Modal (Faculty View) -->
+    <div id="occFacultyStudentsModal"
+         onclick="if(event.target === this) closeOccFacultyStudentsModal()"
+         class="fixed inset-0 z-[120] hidden overflow-y-auto bg-slate-900/60 backdrop-blur-xs p-4 sm:p-6 flex items-center justify-center">
+        <div onclick="event.stopPropagation()"
+             class="relative w-full max-w-3xl my-auto bg-white rounded-2xl shadow-2xl border border-slate-100 flex flex-col overflow-hidden max-h-[88vh]">
+            <div class="px-6 py-4 bg-gradient-to-r from-indigo-600 via-indigo-700 to-purple-700 text-white flex items-center justify-between shrink-0">
+                <div class="min-w-0">
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <span id="occFacModalCode" class="px-2 py-0.5 rounded text-[11px] font-mono font-bold bg-white/20 text-white border border-white/30"></span>
+                        <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-white text-indigo-700">One Credit Course &bull; 1 Credit</span>
+                    </div>
+                    <h3 id="occFacModalTitle" class="text-base sm:text-lg font-extrabold mt-1 truncate">Course Students</h3>
+                </div>
+                <button type="button" onclick="closeOccFacultyStudentsModal()" class="w-8 h-8 rounded-xl bg-white/10 hover:bg-white/25 flex items-center justify-center cursor-pointer shrink-0">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                </button>
+            </div>
+
+            <div class="p-4 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3 shrink-0">
+                <div class="relative flex-1 min-w-[220px]">
+                    <input type="text"
+                           id="occFacStudentSearch"
+                           oninput="debouncedLoadOccFacultyStudents()"
+                           placeholder="Search enrolled student by register number or name..."
+                           class="w-full text-xs py-2 pl-8 pr-3 bg-white border border-slate-300 rounded-xl font-semibold focus:ring-2 focus:ring-indigo-500 outline-none">
+                    <svg class="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
+                </div>
+                <span id="occFacStudentSummary" class="text-xs font-semibold text-slate-600"></span>
+            </div>
+
+            <div class="flex-1 overflow-y-auto">
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="border-b border-slate-200 bg-slate-50/80 text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
+                            <th class="px-4 py-3">#</th>
+                            <th class="px-4 py-3">Register No.</th>
+                            <th class="px-4 py-3">Student Name</th>
+                            <th class="px-4 py-3">Department</th>
+                            <th class="px-4 py-3 text-center">Year</th>
+                        </tr>
+                    </thead>
+                    <tbody id="occFacStudentTableBody" class="divide-y divide-slate-100 bg-white text-xs"></tbody>
+                </table>
+            </div>
+
+            <div class="px-6 py-3 bg-slate-50 border-t border-slate-200 flex justify-end shrink-0">
+                <button type="button" onclick="closeOccFacultyStudentsModal()" class="px-4 py-2 bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 rounded-xl text-xs font-bold cursor-pointer">Close</button>
+            </div>
+        </div>
+    </div>
+
     <script>
         if (typeof window.initLMSUI === 'function') {
             window.initLMSUI();
@@ -295,6 +425,79 @@
         @if($errors->has('password'))
             if (window.openPwdModal) window.openPwdModal();
         @endif
+
+        let occFacCourseId = null;
+        let occFacSearchTimer = null;
+
+        function escapeOccHtml(str) {
+            return String(str ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        function openOccFacultyStudentsModal(courseId, code, name) {
+            occFacCourseId = courseId;
+            document.getElementById('occFacModalCode').innerText = code || '';
+            document.getElementById('occFacModalTitle').innerText = name || '';
+            document.getElementById('occFacStudentSearch').value = '';
+            const modal = document.getElementById('occFacultyStudentsModal');
+            if (modal) {
+                modal.classList.remove('hidden');
+                modal.style.display = 'flex';
+            }
+            loadOccFacultyStudents();
+        }
+
+        function closeOccFacultyStudentsModal() {
+            const modal = document.getElementById('occFacultyStudentsModal');
+            if (modal) {
+                modal.classList.add('hidden');
+                modal.style.display = 'none';
+            }
+        }
+
+        function debouncedLoadOccFacultyStudents() {
+            clearTimeout(occFacSearchTimer);
+            occFacSearchTimer = setTimeout(loadOccFacultyStudents, 220);
+        }
+
+        async function loadOccFacultyStudents() {
+            if (!occFacCourseId) return;
+            const search = encodeURIComponent(document.getElementById('occFacStudentSearch')?.value.trim() || '');
+            const tbody = document.getElementById('occFacStudentTableBody');
+            const summary = document.getElementById('occFacStudentSummary');
+            if (tbody) {
+                tbody.innerHTML = '<tr><td colspan="5" class="px-6 py-10 text-center text-slate-400 font-semibold">Loading enrolled students...</td></tr>';
+            }
+
+            try {
+                const res = await fetch(`/faculty/one-credit-courses/${occFacCourseId}/students?search=${search}`);
+                const data = await res.json();
+                if (summary) {
+                    summary.innerText = `Showing ${data.items.length} of ${data.total_enrolled} enrolled`;
+                }
+                if (!data.items.length) {
+                    tbody.innerHTML = '<tr><td colspan="5" class="px-6 py-10 text-center text-slate-400 font-semibold">No students found.</td></tr>';
+                    return;
+                }
+                tbody.innerHTML = data.items.map((s, idx) => `
+                    <tr class="hover:bg-indigo-50/30 transition-colors">
+                        <td class="px-4 py-3 font-bold text-slate-400">${idx + 1}</td>
+                        <td class="px-4 py-3"><span class="px-2 py-0.5 rounded bg-sky-50 text-sky-700 border border-sky-200 font-mono font-bold text-[11px]">${escapeOccHtml(s.username)}</span></td>
+                        <td class="px-4 py-3 font-bold text-slate-900">${escapeOccHtml(s.name)}</td>
+                        <td class="px-4 py-3 text-slate-600">${escapeOccHtml(s.department)}</td>
+                        <td class="px-4 py-3 text-center font-semibold text-slate-700">${escapeOccHtml(s.year)}</td>
+                    </tr>
+                `).join('');
+            } catch (e) {
+                if (tbody) {
+                    tbody.innerHTML = '<tr><td colspan="5" class="px-6 py-10 text-center text-rose-500 font-semibold">Failed to load enrolled students.</td></tr>';
+                }
+            }
+        }
     </script>
 </body>
 </html>

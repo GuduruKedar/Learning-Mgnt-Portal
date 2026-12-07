@@ -23,6 +23,10 @@ class ErrorMailAlertService
      */
     public static function sendException(Throwable $e, ?Request $request = null): bool
     {
+        if (!config('mail.error_alerts_enabled', false)) {
+            return false;
+        }
+
         try {
             // Check if exception type is in the ignored list
             $ignored = [
@@ -121,6 +125,10 @@ class ErrorMailAlertService
      */
     public static function sendCustomAlert(string $title, string $description, array $details = []): bool
     {
+        if (!config('mail.error_alerts_enabled', false)) {
+            return false;
+        }
+
         try {
             $recipients = config('mail.admin_alert_email', 'web@vignan.ac.in');
 

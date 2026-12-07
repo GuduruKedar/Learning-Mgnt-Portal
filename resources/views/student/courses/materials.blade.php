@@ -23,12 +23,36 @@
 
         <!-- Main Scrollable Content -->
         <main class="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8 bg-gray-50 dark:bg-[#0D1117]">
+            @php
+                $courseAssignmentsUrl = route('student.assignments.index', [
+                    'course_id' => !empty($isOneCreditCourse) ? ('occ-' . $course->id) : $course->id,
+                ]);
+            @endphp
             <div class="w-full space-y-6">
+                <!-- Back Navigation -->
+                <div class="flex items-center justify-between gap-3 flex-wrap">
+                    <nav class="flex items-center gap-2 text-xs font-semibold text-gray-500 flex-wrap">
+                        <a href="{{ route('student.courses.index') }}" class="inline-flex items-center gap-1.5 text-indigo-600 hover:text-indigo-800 bg-white dark:bg-[#151B23] dark:text-indigo-400 dark:border-[#273244] px-3.5 py-1.5 rounded-lg border border-gray-200 shadow-2xs hover:shadow transition-all">
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"></path></svg>
+                            <span>Back to My Courses</span>
+                        </a>
+                        <a href="{{ route('dashboard') }}" class="inline-flex items-center gap-1.5 text-gray-600 hover:text-indigo-700 bg-white dark:bg-[#151B23] dark:text-slate-300 dark:border-[#273244] px-3 py-1.5 rounded-lg border border-gray-200 shadow-2xs hover:shadow transition-all">
+                            <span>Dashboard</span>
+                        </a>
+                    </nav>
+                    <a href="{{ $courseAssignmentsUrl }}" class="inline-flex items-center gap-1.5 text-xs font-bold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 px-3.5 py-1.5 rounded-lg shadow-2xs transition-all">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"></path></svg>
+                        <span>View Assignments</span>
+                    </a>
+                </div>
+
                 <!-- Page Header -->
                 <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-6 gap-4">
                     <div>
                         <h1 class="text-2xl font-bold text-gray-900 dark:text-white tracking-tight">{{ $course->name }}</h1>
-                        @if($course->department_id === 'dep_cs')
+                        @if(!empty($isOneCreditCourse))
+                            <p class="text-sm text-purple-700 dark:text-purple-400 font-semibold mt-1">{{ $course->code }} &bull; One Credit Course &bull; {{ $course->credits ?? 1 }} Credit</p>
+                        @elseif($course->department_id === 'dep_cs')
                             <p class="text-sm text-blue-600 dark:text-blue-400 font-medium mt-1">{{ $course->code }} &bull; {{ $course->semester ?? 'General Studies' }} &bull; Civil Services Academy</p>
                         @else
                             <p class="text-sm text-gray-500 dark:text-slate-400 mt-1">{{ $course->code }} | Year {{ $course->year }}, Sem {{ $course->semester }}</p>

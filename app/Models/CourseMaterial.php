@@ -11,6 +11,7 @@ class CourseMaterial extends Model
 
     protected $fillable = [
         'course_id',
+        'one_credit_course_id',
         'staff_id',
         'type',
         'platform',
@@ -141,6 +142,19 @@ class CourseMaterial extends Model
         return $this->belongsTo(Course::class);
     }
 
+    public function oneCreditCourse()
+    {
+        return $this->belongsTo(OneCreditCourse::class, 'one_credit_course_id');
+    }
+
+    /**
+     * Resolve the owning regular Course or OneCreditCourse model uniformly.
+     */
+    public function getEffectiveCourseAttribute()
+    {
+        return $this->course ?: $this->oneCreditCourse;
+    }
+
     public function staff()
     {
         return $this->belongsTo(User::class, 'staff_id');
@@ -149,10 +163,20 @@ class CourseMaterial extends Model
     protected static function booted()
     {
         static::saved(function ($material) {
-            \App\Services\CacheService::invalidateCourseMaterials($material->course_id);
+            if ($material->course_id) {
+                \App\Services\CacheService::invalidateCourseMaterials($material->course_id);
+            }
+            if ($material->one_credit_course_id) {
+                \App\Services\CacheService::invalidateOneCreditCourseMaterials($material->one_credit_course_id);
+            }
         });
         static::deleted(function ($material) {
-            \App\Services\CacheService::invalidateCourseMaterials($material->course_id);
+            if ($material->course_id) {
+                \App\Services\CacheService::invalidateCourseMaterials($material->course_id);
+            }
+            if ($material->one_credit_course_id) {
+                \App\Services\CacheService::invalidateOneCreditCourseMaterials($material->one_credit_course_id);
+            }
         });
     }
 }

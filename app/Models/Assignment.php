@@ -11,6 +11,7 @@ class Assignment extends Model
 
     protected $fillable = [
         'course_id',
+        'one_credit_course_id',
         'staff_id',
         'title',
         'description',
@@ -29,6 +30,19 @@ class Assignment extends Model
     public function course()
     {
         return $this->belongsTo(Course::class);
+    }
+
+    public function oneCreditCourse()
+    {
+        return $this->belongsTo(OneCreditCourse::class, 'one_credit_course_id');
+    }
+
+    /**
+     * Resolve the owning regular Course or OneCreditCourse model uniformly.
+     */
+    public function getEffectiveCourseAttribute()
+    {
+        return $this->course ?: $this->oneCreditCourse;
     }
 
     public function staff()

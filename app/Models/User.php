@@ -61,6 +61,13 @@ class User extends Authenticatable
         return $this->belongsToMany(Course::class, 'enrollments', 'user_id', 'course_id');
     }
 
+    public function enrolledOneCreditCourses()
+    {
+        return $this->belongsToMany(OneCreditCourse::class, 'one_credit_course_students', 'student_id', 'one_credit_course_id')
+            ->withPivot('enrolled_by')
+            ->withTimestamps();
+    }
+
     public function civilServiceEnrollment()
     {
         return $this->hasOne(CivilServiceEnrollment::class, 'user_id');

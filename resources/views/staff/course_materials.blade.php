@@ -24,6 +24,15 @@
 
         <!-- Main Scrollable Content -->
         <main class="flex-1 overflow-y-auto px-4 sm:px-6 lg:px-8 py-6 bg-gray-50">
+            @php
+                $isOneCreditCourse = $isOneCreditCourse ?? false;
+                $materialStoreRoute = $isOneCreditCourse
+                    ? route('staff.one_credit_courses.materials.store', $course->id)
+                    : route('staff.courses.materials.store', $course->id);
+                $createAssignmentRoute = $isOneCreditCourse
+                    ? route('staff.assignments.create', ['one_credit_course_id' => $course->id])
+                    : route('staff.assignments.create', ['course_id' => $course->id]);
+            @endphp
             <div class="w-full space-y-6">
 
                 <!-- Breadcrumbs & Quick Navigation -->
@@ -70,17 +79,32 @@
                                 {{ $course->code }}
                             </span>
 
-                            @if($course->regulation)
+                            @if($isOneCreditCourse)
                                 <span class="inline-flex items-center px-3 py-1 rounded-lg text-xs font-bold bg-purple-50 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800/60">
-                                    <svg class="w-3.5 h-3.5 mr-1.5 text-purple-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
-                                    {{ $course->regulation->name }}
+                                    One Credit Course
+                                </span>
+                                <span class="inline-flex items-center px-3 py-1 rounded-lg text-xs font-bold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/60">
+                                    {{ $course->credits ?? 1 }} Credit
+                                </span>
+                                @if(!empty($course->academic_year) || !empty($course->semester))
+                                    <span class="inline-flex items-center px-3 py-1 rounded-lg text-xs font-bold bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800/60">
+                                        <svg class="w-3.5 h-3.5 mr-1.5 text-amber-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>
+                                        {{ $course->academic_year ?: 'Open Program' }} &bull; Semester {{ $course->semester ?? 1 }}
+                                    </span>
+                                @endif
+                            @else
+                                @if($course->regulation)
+                                    <span class="inline-flex items-center px-3 py-1 rounded-lg text-xs font-bold bg-purple-50 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800/60">
+                                        <svg class="w-3.5 h-3.5 mr-1.5 text-purple-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
+                                        {{ $course->regulation->name }}
+                                    </span>
+                                @endif
+
+                                <span class="inline-flex items-center px-3 py-1 rounded-lg text-xs font-bold bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800/60">
+                                    <svg class="w-3.5 h-3.5 mr-1.5 text-amber-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>
+                                    Year {{ $course->year ?? 1 }} &bull; Semester {{ $course->semester ?? 1 }}
                                 </span>
                             @endif
-
-                            <span class="inline-flex items-center px-3 py-1 rounded-lg text-xs font-bold bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800/60">
-                                <svg class="w-3.5 h-3.5 mr-1.5 text-amber-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>
-                                Year {{ $course->year ?? 1 }} &bull; Semester {{ $course->semester ?? 1 }}
-                            </span>
                         </div>
 
                         <!-- Course Title & Department -->
@@ -515,7 +539,7 @@
                                                             @php
                                                                 $canDeleteMaterial = Auth::user()->role === 'sa'
                                                                      || (Auth::user()->role === 'admin' && (!Auth::user()->profile || Auth::user()->profile->departments_id === $course->department_id))
-                                                                     || ($course->staff && $course->staff->contains(Auth::id()))
+                                                                     || ($isOneCreditCourse ? ($course->faculty && $course->faculty->contains(Auth::id())) : ($course->staff && $course->staff->contains(Auth::id())))
                                                                      || $material->staff_id === Auth::id();
                                                                 $matDelUrl = route('staff.courses.materials.destroy', $material->id);
                                                                 $matOpenUrl = $material->type === 'link' ? $material->url_or_path : route('materials.view', $material->id);
@@ -722,7 +746,7 @@
                                                         $matSlug = Str::slug($matCatKey);
                                                         $canDeleteMaterial = Auth::user()->role === 'sa'
                                                              || (Auth::user()->role === 'admin' && (!Auth::user()->profile || Auth::user()->profile->departments_id === $course->department_id))
-                                                             || ($course->staff && $course->staff->contains(Auth::id()))
+                                                             || ($isOneCreditCourse ? ($course->faculty && $course->faculty->contains(Auth::id())) : ($course->staff && $course->staff->contains(Auth::id())))
                                                              || $material->staff_id === Auth::id();
                                                         $matDelUrl = route('staff.courses.materials.destroy', $material->id);
                                                         $allocData = [
@@ -920,7 +944,7 @@
                             <h3 class="text-base font-bold text-gray-900 dark:text-white">Course Assignments & Quizzes</h3>
                             <p class="text-xs text-gray-500 dark:text-slate-400">Manage, evaluate submissions, and publish assessments for {{ $course->name }}</p>
                         </div>
-                        <a href="{{ route('staff.assignments.create', ['course_id' => $course->id]) }}" class="inline-flex items-center px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl shadow-xs text-xs font-bold transition-all transform hover:-translate-y-0.5">
+                        <a href="{{ $createAssignmentRoute }}" class="inline-flex items-center px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl shadow-xs text-xs font-bold transition-all transform hover:-translate-y-0.5">
                             <svg class="w-4 h-4 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
                             Create New Assignment
                         </a>
@@ -934,7 +958,7 @@
                             <h3 class="text-lg font-bold text-gray-900 dark:text-white">No Assignments For This Course</h3>
                             <p class="mt-1 text-sm text-gray-500 dark:text-slate-400 max-w-sm mx-auto">Create MCQ assessments, questions, or assignments to evaluate student progress.</p>
                             <div class="mt-6">
-                                <a href="{{ route('staff.assignments.create', ['course_id' => $course->id]) }}" class="inline-flex items-center px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-xl shadow-sm transition-all">
+                                <a href="{{ $createAssignmentRoute }}" class="inline-flex items-center px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-xl shadow-sm transition-all">
                                     <svg class="w-4 h-4 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
                                     Create First Assignment
                                 </a>
@@ -1021,7 +1045,7 @@
                             </div>
                         </div>
 
-                        <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
+                        <div class="grid grid-cols-2 {{ $isOneCreditCourse ? 'sm:grid-cols-3' : 'sm:grid-cols-4' }} gap-4">
                             <div class="bg-gray-50/70 dark:bg-[#1C2128] p-3.5 rounded-xl border border-gray-100 dark:border-[#273244]">
                                 <p class="text-[10px] font-bold uppercase tracking-wider text-gray-400 dark:text-slate-400">Course Code & Name</p>
                                 <p class="font-bold text-gray-900 dark:text-white text-sm mt-1 flex items-center gap-1.5 flex-wrap">
@@ -1037,22 +1061,31 @@
                                 </p>
                             </div>
 
-                            <div class="bg-gray-50/70 dark:bg-[#1C2128] p-3.5 rounded-xl border border-gray-100 dark:border-[#273244]">
-                                <p class="text-[10px] font-bold uppercase tracking-wider text-gray-400 dark:text-slate-400">Regulation & Curriculum</p>
-                                <p class="font-bold text-gray-900 dark:text-white text-sm mt-1">
-                                    Regulation {{ $course->regulation->code ?? 'Standard' }}
-                                    @if($course->regulation && $course->regulation->curriculum)
-                                        <span class="text-xs text-gray-500 dark:text-slate-400 font-medium">({{ $course->regulation->curriculum }})</span>
-                                    @endif
-                                </p>
-                            </div>
+                            @if($isOneCreditCourse)
+                                <div class="bg-gray-50/70 dark:bg-[#1C2128] p-3.5 rounded-xl border border-gray-100 dark:border-[#273244]">
+                                    <p class="text-[10px] font-bold uppercase tracking-wider text-gray-400 dark:text-slate-400">Course Category</p>
+                                    <p class="font-bold text-gray-900 dark:text-white text-sm mt-1">
+                                        One Credit Course <span class="text-xs text-purple-600 dark:text-purple-400 font-semibold">({{ $course->credits ?? 1 }} Credit)</span>
+                                    </p>
+                                </div>
+                            @else
+                                <div class="bg-gray-50/70 dark:bg-[#1C2128] p-3.5 rounded-xl border border-gray-100 dark:border-[#273244]">
+                                    <p class="text-[10px] font-bold uppercase tracking-wider text-gray-400 dark:text-slate-400">Regulation & Curriculum</p>
+                                    <p class="font-bold text-gray-900 dark:text-white text-sm mt-1">
+                                        Regulation {{ $course->regulation->code ?? 'Standard' }}
+                                        @if($course->regulation && $course->regulation->curriculum)
+                                            <span class="text-xs text-gray-500 dark:text-slate-400 font-medium">({{ $course->regulation->curriculum }})</span>
+                                        @endif
+                                    </p>
+                                </div>
 
-                            <div class="bg-gray-50/70 dark:bg-[#1C2128] p-3.5 rounded-xl border border-gray-100 dark:border-[#273244]">
-                                <p class="text-[10px] font-bold uppercase tracking-wider text-gray-400 dark:text-slate-400">Semester & Year</p>
-                                <p class="font-bold text-gray-900 dark:text-white text-sm mt-1">
-                                    Year {{ $course->year ?? 1 }}, Semester {{ $course->semester ?? 1 }}
-                                </p>
-                            </div>
+                                <div class="bg-gray-50/70 dark:bg-[#1C2128] p-3.5 rounded-xl border border-gray-100 dark:border-[#273244]">
+                                    <p class="text-[10px] font-bold uppercase tracking-wider text-gray-400 dark:text-slate-400">Semester & Year</p>
+                                    <p class="font-bold text-gray-900 dark:text-white text-sm mt-1">
+                                        Year {{ $course->year ?? 1 }}, Semester {{ $course->semester ?? 1 }}
+                                    </p>
+                                </div>
+                            @endif
                         </div>
                     </div>
 
@@ -1232,7 +1265,7 @@
             <div class="p-6">
                 <!-- Add Link Form -->
                 <div id="tab-link-content" class="block">
-                    <form action="{{ route('staff.courses.materials.store', $course->id) }}" method="POST">
+                    <form action="{{ $materialStoreRoute }}" method="POST">
                         @csrf
                         <input type="hidden" name="type" value="link">
                         <div class="space-y-4">
@@ -1327,7 +1360,7 @@
 
                 <!-- Upload File Form -->
                 <div id="tab-file-content" class="hidden">
-                    <form action="{{ route('staff.courses.materials.store', $course->id) }}" method="POST" enctype="multipart/form-data" id="course-material-upload-form">
+                    <form action="{{ $materialStoreRoute }}" method="POST" enctype="multipart/form-data" id="course-material-upload-form">
                         @csrf
                         <input type="hidden" name="type" value="file">
                         <input type="hidden" name="file_base64" id="file_base64">

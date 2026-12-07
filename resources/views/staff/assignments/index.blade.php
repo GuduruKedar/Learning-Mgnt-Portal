@@ -149,8 +149,14 @@
                             <select name="course_id" onchange="this.form.submit()" class="w-full text-sm border-gray-200 rounded-lg focus:ring-indigo-500 focus:border-indigo-500 bg-gray-50 p-2">
                                 <option value="">All Assigned Courses</option>
                                 @foreach($assignedCourses as $c)
-                                    <option value="{{ $c->id }}" {{ request('course_id') == $c->id ? 'selected' : '' }}>
-                                        {{ $c->code }} - {{ $c->name }} @if($c->regulation)({{ $c->regulation->code ?: $c->regulation->name }}{{ !empty($c->regulation->curriculum) ? ' • ' . $c->regulation->curriculum : '' }})@endif
+                                    @php $optVal = $c->select_value ?? (string) $c->id; @endphp
+                                    <option value="{{ $optVal }}" {{ (string) request('course_id') === (string) $optVal ? 'selected' : '' }}>
+                                        {{ $c->code }} - {{ $c->name }}
+                                        @if(!empty($c->is_one_credit))
+                                            [One Credit Course • 1 Credit]
+                                        @elseif($c->regulation)
+                                            ({{ $c->regulation->code ?: $c->regulation->name }}{{ !empty($c->regulation->curriculum) ? ' • ' . $c->regulation->curriculum : '' }})
+                                        @endif
                                     </option>
                                 @endforeach
                             </select>
@@ -199,11 +205,17 @@
                         @foreach($assignments as $assignment)
                         <div class="bg-white rounded-xl shadow-sm border border-gray-100 hover:shadow-md transition-shadow flex flex-col justify-between overflow-hidden">
                             <div class="p-6">
+                                @php $effCourse = $assignment->effective_course; @endphp
                                 <div class="flex items-center justify-between mb-3">
                                     <div class="flex items-center gap-1.5 flex-wrap">
                                         <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold font-mono tracking-wider bg-indigo-50 text-indigo-700 border border-indigo-100">
-                                        {{ $assignment->course->code }}
+                                        {{ $effCourse?->code ?? 'N/A' }}
                                         </span>
+                                        @if($assignment->one_credit_course_id)
+                                            <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-purple-50 text-purple-700 border border-purple-200">
+                                                One Credit Course • 1 Credit
+                                            </span>
+                                        @endif
                                         @if($assignment->isPrivate())
                                             <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-800 border border-amber-200" title="Private Assignment ({{ $assignment->assigned_students_count ?? $assignment->assignedStudents->count() }} designated students)">
                                                 <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
@@ -229,7 +241,7 @@
                                 <h3 class="text-base font-bold text-gray-900 line-clamp-2 hover:text-indigo-600 transition-colors">
                                     <a href="{{ route('staff.assignments.show', $assignment->id) }}">{{ $assignment->title }}</a>
                                 </h3>
-                                <p class="text-xs text-gray-500 mt-1 mb-3">{{ $assignment->course->name }}</p>
+                                <p class="text-xs text-gray-500 mt-1 mb-3">{{ $effCourse?->name ?? 'Course' }}</p>
 
                                 @if($assignment->description)
                                     <p class="text-xs text-gray-600 line-clamp-3 mb-4 bg-gray-50 p-2.5 rounded-lg border border-gray-100">
@@ -257,7 +269,7 @@
                                             @if($assignment->isPrivate())
                                                 {{ $assignment->submissions->count() }} of {{ $assignment->assigned_students_count ?? $assignment->assignedStudents->count() }} allowed
                                             @else
-                                                {{ $assignment->submissions->count() }} of {{ $assignment->course->enrollments->count() }} enrolled
+                                                {{ $assignment->submissions->count() }} of {{ $effCourse?->enrollments?->count() ?? 0 }} enrolled
                                             @endif
                                         </span>
                                     </div>
@@ -276,7 +288,7 @@
                                         onclick="window.openUniversalDeleteModal({
                                             title: 'Delete Assignment',
                                             itemName: '{{ addslashes($assignment->title) }}',
-                                            itemType: 'Assignment ({{ addslashes($assignment->course->course_name ?? 'Course') }})',
+                                            itemType: 'Assignment ({{ addslashes($effCourse?->name ?? $effCourse?->course_name ?? 'Course') }})',
                                             deleteUrl: '{{ route('staff.assignments.destroy', $assignment->id) }}',
                                             warningMessage: 'Deleting this assignment will permanently remove all student submissions, scores, answers, and any uploaded assessment materials.',
                                             cascadeItems: [

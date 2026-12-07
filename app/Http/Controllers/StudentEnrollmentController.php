@@ -6,6 +6,7 @@ use Illuminate\Http\Request;
 use App\Models\Regulation;
 use App\Models\Course;
 use App\Models\CourseMaterial;
+use App\Models\OneCreditCourse;
 use Illuminate\Support\Facades\Auth;
 
 class StudentEnrollmentController extends Controller
@@ -194,17 +195,34 @@ class StudentEnrollmentController extends Controller
         $student = Auth::user();
         
         // 1. Regular academic enrolled courses
-        $regularCourses = $student->enrolledCourses()->withCount('materials')->get();
+        $regularCourses = $student->enrolledCourses()->withCount('materials')->get()->map(function ($course) {
+            $course->is_one_credit = false;
+            return $course;
+        });
 
         // 2. Civil Services courses (included automatically if student is enrolled in Civil Services)
         $civilCourses = collect();
         if ($student->isCivilServicesEnrolled()) {
-            $civilCourses = Course::where('department_id', 'dep_cs')->withCount('materials')->get();
+            $civilCourses = Course::where('department_id', 'dep_cs')->withCount('materials')->get()->map(function ($course) {
+                $course->is_one_credit = false;
+                return $course;
+            });
         }
 
-        $courses = $regularCourses->concat($civilCourses);
+        // 3. Enrolled active One Credit Courses
+        $oneCreditCourses = $student->enrolledOneCreditCourses()
+            ->where('status', 'active')
+            ->withCount('materials')
+            ->orderBy('code')
+            ->get()
+            ->map(function ($occ) {
+                $occ->is_one_credit = true;
+                return $occ;
+            });
+
+        $courses = $regularCourses->concat($civilCourses)->concat($oneCreditCourses);
         
-        return view('student.courses.index', compact('courses', 'regularCourses', 'civilCourses'));
+        return view('student.courses.index', compact('courses', 'regularCourses', 'civilCourses', 'oneCreditCourses'));
     }
 
     /**
@@ -237,5 +255,26 @@ class StudentEnrollmentController extends Controller
         $enrolledCourses = $regularCourses->concat($civilCourses);
 
         return view('student.courses.materials', compact('course', 'materials', 'enrolledCourses'));
+    }
+
+    /**
+     * Display study materials for an enrolled One Credit Course.
+     */
+    public function oneCreditCourseMaterials(OneCreditCourse $course)
+    {
+        $student = Auth::user();
+
+        $isEnrolled = $course->status === 'active'
+            && $student->enrolledOneCreditCourses()->where('one_credit_courses.id', $course->id)->exists();
+
+        if (!$isEnrolled) {
+            abort(403, 'You are not enrolled in this one credit course.');
+        }
+
+        $materials = \App\Services\CacheService::getOneCreditCourseMaterials($course->id);
+        $enrolledCourses = $student->enrolledCourses()->withCount('materials')->get();
+        $isOneCreditCourse = true;
+
+        return view('student.courses.materials', compact('course', 'materials', 'enrolledCourses', 'isOneCreditCourse'));
     }
 }

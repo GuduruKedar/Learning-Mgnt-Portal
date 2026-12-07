@@ -31,7 +31,28 @@
                         <h1 class="text-2xl font-bold text-gray-900 tracking-tight">My Course Assignments</h1>
                         <p class="mt-1 text-sm text-gray-500">Take online MCQ assessments, submit your answers, and view instant evaluated scores.</p>
                     </div>
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <a href="{{ route('student.courses.index') }}" class="inline-flex items-center gap-1.5 text-xs font-bold text-gray-700 hover:text-indigo-700 bg-white px-3.5 py-2 rounded-xl border border-gray-200 shadow-2xs hover:shadow transition-all">
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"></path></svg>
+                            <span>Back to My Courses</span>
+                        </a>
+                        <a href="{{ route('dashboard') }}" class="inline-flex items-center gap-1.5 text-xs font-bold text-indigo-600 hover:text-indigo-800 bg-white px-3.5 py-2 rounded-xl border border-gray-200 shadow-2xs hover:shadow transition-all">
+                            <span>Dashboard</span>
+                        </a>
+                    </div>
                 </div>
+
+                @if(session('success'))
+                    <div class="bg-emerald-50 border border-emerald-200 text-emerald-800 px-4 py-3 rounded-xl text-sm font-semibold">
+                        {{ session('success') }}
+                    </div>
+                @endif
+
+                @if(session('error'))
+                    <div class="bg-red-50 border border-red-200 text-red-800 px-4 py-3 rounded-xl text-sm font-semibold">
+                        {{ session('error') }}
+                    </div>
+                @endif
 
                 <!-- Clear, Prominent Stats Overview -->
                 <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -120,8 +141,9 @@
                             <select name="course_id" onchange="this.form.submit()" class="w-full text-xs border-gray-200 rounded-xl p-2.5 bg-gray-50 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500">
                                 <option value="">All Enrolled Courses</option>
                                 @foreach($enrolledCourses as $course)
-                                    <option value="{{ $course->id }}" {{ request('course_id') == $course->id ? 'selected' : '' }}>
-                                        {{ $course->code }} - {{ $course->name }}
+                                    @php $optVal = $course->select_value ?? (string) $course->id; @endphp
+                                    <option value="{{ $optVal }}" {{ (string) request('course_id') === (string) $optVal ? 'selected' : '' }}>
+                                        {{ $course->code }} - {{ $course->name }}@if(!empty($course->is_one_credit)) [One Credit Course • 1 Credit]@endif
                                     </option>
                                 @endforeach
                             </select>
@@ -156,14 +178,25 @@
                                 $submission = $assignment->submissions->first();
                                 $isSubmitted = !is_null($submission);
                                 $isGraded = $submission && $submission->status === 'graded';
+                                $effCourse = $assignment->effective_course;
+                                $lockInfo = $lockStateByAssignmentId[$assignment->id] ?? ['is_locked' => false, 'blocking_assignment' => null, 'sequence_number' => null, 'total_in_sequence' => null];
+                                $isLocked = !empty($lockInfo['is_locked']) && !$isSubmitted;
                             @endphp
-                            <div class="bg-white rounded-2xl shadow-sm border border-gray-100 hover:shadow-md transition-all flex flex-col justify-between overflow-hidden group">
+                            <div class="bg-white rounded-2xl shadow-sm border {{ $isLocked ? 'border-amber-200/90 opacity-95' : 'border-gray-100 hover:shadow-md' }} transition-all flex flex-col justify-between overflow-hidden group">
                                 <div class="p-6">
-                                    <div class="flex items-center justify-between mb-3">
-                                        <div class="flex items-center gap-2">
+                                    <div class="flex items-center justify-between mb-3 gap-2">
+                                        <div class="flex items-center gap-1.5 flex-wrap">
                                             <span class="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-bold bg-indigo-50 text-indigo-700 border border-indigo-100">
-                                                {{ $assignment->course->code }}
+                                                {{ $effCourse?->code ?? 'N/A' }}
                                             </span>
+                                            @if($assignment->one_credit_course_id)
+                                                <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-bold bg-purple-50 text-purple-700 border border-purple-200">
+                                                    One Credit Course
+                                                    @if(!empty($lockInfo['sequence_number']))
+                                                        &bull; #{{ $lockInfo['sequence_number'] }}
+                                                    @endif
+                                                </span>
+                                            @endif
                                             @if($assignment->isPrivate())
                                                 <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold bg-amber-50 text-amber-700 border border-amber-200" title="Assigned specifically to your roster/cohort">
                                                     <svg class="w-3 h-3 text-amber-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
@@ -174,24 +207,40 @@
                                         </div>
 
                                         @if($isSubmitted)
-                                            <span class="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                            <span class="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 shrink-0">
                                                 Score: {{ $submission->marks_awarded }} / {{ $assignment->max_marks }}
                                             </span>
+                                        @elseif($isLocked)
+                                            <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-amber-50 text-amber-800 border border-amber-200 shrink-0">
+                                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"></path></svg>
+                                                Locked
+                                            </span>
                                         @elseif($assignment->isPastDue())
-                                            <span class="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-bold bg-red-50 text-red-700 border border-red-200">
+                                            <span class="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-bold bg-red-50 text-red-700 border border-red-200 shrink-0">
                                                 Overdue
                                             </span>
                                         @else
-                                            <span class="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-bold bg-amber-50 text-amber-700 border border-amber-200">
+                                            <span class="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-bold bg-amber-50 text-amber-700 border border-amber-200 shrink-0">
                                                 Pending
                                             </span>
                                         @endif
                                     </div>
 
-                                    <h3 class="text-base font-bold text-gray-900 line-clamp-2 group-hover:text-indigo-600 transition-colors">
-                                        <a href="{{ route('student.assignments.show', $assignment->id) }}">{{ $assignment->title }}</a>
+                                    <h3 class="text-base font-bold text-gray-900 line-clamp-2 {{ $isLocked ? '' : 'group-hover:text-indigo-600 transition-colors' }}">
+                                        @if($isLocked)
+                                            <span>{{ $assignment->title }}</span>
+                                        @else
+                                            <a href="{{ route('student.assignments.show', $assignment->id) }}">{{ $assignment->title }}</a>
+                                        @endif
                                     </h3>
-                                    <p class="text-xs text-gray-500 mt-1 mb-3">{{ $assignment->course->name }}</p>
+                                    <p class="text-xs text-gray-500 mt-1 mb-3">{{ $effCourse?->name ?? 'Course' }}</p>
+
+                                    @if($isLocked)
+                                        <div class="mb-3 p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-[11px] font-semibold text-amber-800 flex items-start gap-2">
+                                            <svg class="w-4 h-4 shrink-0 mt-0.5 text-amber-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"></path></svg>
+                                            <span>Complete <strong>{{ $lockInfo['blocking_assignment']?->title ?? 'the previous assessment' }}</strong> first to unlock this assessment.</span>
+                                        </div>
+                                    @endif
 
                                     @if($assignment->description)
                                         <p class="text-xs text-gray-600 line-clamp-2 mb-4 bg-gray-50 p-2.5 rounded-xl border border-gray-100">
@@ -221,6 +270,11 @@
                                         <a href="{{ route('student.assignments.show', $assignment->id) }}" class="w-full block text-center px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl shadow-sm transition-colors">
                                             View Score & Review Answers &rarr;
                                         </a>
+                                    @elseif($isLocked)
+                                        <button type="button" disabled class="w-full inline-flex items-center justify-center gap-1.5 px-4 py-2.5 bg-gray-200 text-gray-500 text-xs font-bold rounded-xl cursor-not-allowed">
+                                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"></path></svg>
+                                            <span>Locked — Complete Prior Assessment</span>
+                                        </button>
                                     @elseif($assignment->isPastDue())
                                         <a href="{{ route('student.assignments.show', $assignment->id) }}" class="w-full block text-center px-4 py-2.5 bg-gray-300 text-gray-600 text-xs font-bold rounded-xl cursor-not-allowed">
                                             Submission Closed

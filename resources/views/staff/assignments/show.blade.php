@@ -23,7 +23,28 @@
 
         <!-- Main Scrollable Content -->
         <main class="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8 bg-gray-50">
+            @php
+                $effCourse = $assignment->effective_course;
+                $backCourseUrl = $assignment->one_credit_course_id
+                    ? route('staff.one_credit_courses.materials', $assignment->one_credit_course_id) . '#assignments'
+                    : ($assignment->course_id
+                        ? route('staff.courses.materials', $assignment->course_id) . '#assignments'
+                        : route('staff.assignments.index'));
+            @endphp
             <div class="max-w-7xl mx-auto space-y-6">
+
+                <!-- Back Navigation -->
+                <div class="flex items-center justify-between gap-4 flex-wrap">
+                    <nav class="flex items-center gap-2 text-xs font-semibold text-gray-500 flex-wrap">
+                        <a href="{{ $backCourseUrl }}" class="inline-flex items-center gap-1.5 text-indigo-600 hover:text-indigo-800 bg-white px-3.5 py-1.5 rounded-lg border border-gray-200 shadow-2xs hover:shadow transition-all">
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"></path></svg>
+                            <span>Back to Course</span>
+                        </a>
+                        <a href="{{ route('staff.assignments.index') }}" class="inline-flex items-center gap-1.5 text-gray-600 hover:text-indigo-700 bg-white px-3 py-1.5 rounded-lg border border-gray-200 shadow-2xs hover:shadow transition-all">
+                            <span>All Assignments</span>
+                        </a>
+                    </nav>
+                </div>
 
                 <!-- Alert Messages -->
                 @if(session('success'))
@@ -40,11 +61,17 @@
                 <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-6 sm:p-8">
                     <div class="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-6">
                         <div class="flex-1">
+                            @php $effCourse = $assignment->effective_course; @endphp
                             <div class="flex flex-wrap items-center gap-2 mb-3">
                                 <span class="px-3 py-1 rounded-full text-xs font-bold font-mono tracking-wider bg-indigo-50 text-indigo-700 border border-indigo-100">
-                                    {{ $assignment->course->code }}
+                                    {{ $effCourse?->code ?? 'N/A' }}
                                 </span>
-                                <span class="text-xs text-gray-500 font-semibold">{{ $assignment->course->name }}</span>
+                                <span class="text-xs text-gray-500 font-semibold">{{ $effCourse?->name ?? 'One Credit Course' }}</span>
+                                @if($assignment->one_credit_course_id)
+                                    <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-purple-50 text-purple-700 border border-purple-200">
+                                        One Credit Course &bull; 1 Credit
+                                    </span>
+                                @endif
                                 <span class="text-gray-300">&bull;</span>
                                 <span class="px-2.5 py-0.5 rounded text-xs font-bold bg-purple-100 text-purple-800">MCQ Test</span>
                                 @if($assignment->isPrivate())
@@ -107,7 +134,7 @@
                             <div class="min-w-0">
                                 <p class="text-xs font-bold uppercase tracking-wider text-gray-400">{{ $assignment->isPrivate() ? 'Allowed Students' : 'Total Enrolled' }}</p>
                                 <h3 class="text-2xl font-black text-gray-900 tracking-tight mt-0.5">{{ $totalEnrolled }}</h3>
-                                <p class="text-[11px] font-medium text-gray-500 truncate mt-0.5">{{ $assignment->isPrivate() ? 'Private Roster in ' . $assignment->course->code : 'Students in ' . $assignment->course->code }}</p>
+                                <p class="text-[11px] font-medium text-gray-500 truncate mt-0.5">{{ $assignment->isPrivate() ? 'Private Roster in ' . ($effCourse?->code ?? '') : 'Students in ' . ($effCourse?->code ?? '') }}</p>
                             </div>
                         </div>
                         <div class="text-gray-300 group-hover:text-blue-600 transition-colors pr-1">
@@ -207,9 +234,12 @@
                         @if($assignment->questions->isEmpty())
                             <div class="bg-gray-50 rounded-xl border border-dashed border-gray-300 p-8 text-center">
                                 <p class="text-sm font-medium text-gray-600">No questions added to this assignment yet.</p>
-                                <div class="mt-4 flex items-center justify-center gap-3">
-                                    <button type="button" onclick="document.getElementById('addQuestionModal').classList.remove('hidden')" class="inline-flex items-center px-4 py-2 bg-indigo-600 text-white text-xs font-bold rounded-xl shadow-xs">Add MCQ Question</button>
-                                    <button type="button" onclick="document.getElementById('addCodingQuestionModal').classList.remove('hidden')" class="hidden inline-flex items-center px-4 py-2 bg-violet-600 text-white text-xs font-bold rounded-xl shadow-xs">Add Coding Question</button>
+                                <div class="mt-4 flex items-center justify-center gap-3">
+
+                                    <button type="button" onclick="document.getElementById('addQuestionModal').classList.remove('hidden')" class="inline-flex items-center px-4 py-2 bg-indigo-600 text-white text-xs font-bold rounded-xl shadow-xs">Add MCQ Question</button>
+
+                                    <button type="button" onclick="document.getElementById('addCodingQuestionModal').classList.remove('hidden')" class="hidden inline-flex items-center px-4 py-2 bg-violet-600 text-white text-xs font-bold rounded-xl shadow-xs">Add Coding Question</button>
+
                                 </div>
                             </div>
                         @else
@@ -385,7 +415,7 @@
                         <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-3 border-b border-gray-100">
                             <div>
                                 <h3 class="text-base font-bold text-gray-900">Enrolled Students Submission Status</h3>
-                                <p class="text-xs text-gray-500 mt-0.5">Showing all students enrolled in {{ $assignment->course->code }} - {{ $assignment->course->name }}</p>
+                                <p class="text-xs text-gray-500 mt-0.5">Showing all students enrolled in {{ $effCourse?->code ?? '' }} - {{ $effCourse?->name ?? '' }}</p>
                             </div>
                             <div class="flex flex-wrap items-center gap-2">
                                 <button type="button" onclick="filterStudentResults('all')" id="filter-btn-all" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-indigo-600 text-white transition-colors">
@@ -760,7 +790,7 @@ public class Solution {
                 <div>
                     <h3 class="text-base font-bold text-gray-900">{{ $assignment->isPrivate() ? 'Allowed Students (Private Access)' : 'Enrolled Students' }}</h3>
                     <p class="text-xs text-gray-500 mt-0.5">
-                        <span class="font-mono font-bold text-indigo-700">{{ $assignment->course->code }}</span> &bull; {{ $assignment->course->name }}
+                        <span class="font-mono font-bold text-indigo-700">{{ $effCourse?->code ?? '' }}</span> &bull; {{ $effCourse?->name ?? '' }}
                     </p>
                 </div>
                 <div class="flex items-center gap-2">

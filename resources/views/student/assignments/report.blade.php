@@ -18,9 +18,13 @@
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"></path></svg>
                 Back to Assignment
             </a>
-            <a href="{{ route('student.assignments.index', ['course_id' => $assignment->course_id]) }}" class="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 rounded-xl transition-colors">
+            @php
+                $effCourse = $assignment->effective_course;
+                $backCourseFilter = $assignment->one_credit_course_id ? 'occ-' . $assignment->one_credit_course_id : $assignment->course_id;
+            @endphp
+            <a href="{{ route('student.assignments.index', ['course_id' => $backCourseFilter]) }}" class="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 rounded-xl transition-colors">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 10h16M4 14h16M4 18h16"></path></svg>
-                {{ $assignment->course->name }} Assignments
+                {{ $effCourse?->name ?? 'Course' }} Assignments
             </a>
         </div>
 
@@ -45,9 +49,9 @@
                 <div>
                     <div class="flex items-center gap-2 mb-2">
                         <span class="px-2.5 py-0.5 rounded-lg text-xs font-mono font-bold bg-white/15 text-indigo-200 border border-white/20">
-                            {{ $assignment->course->code }}
+                            {{ $effCourse?->code ?? 'N/A' }}
                         </span>
-                        <span class="text-xs text-indigo-200 font-medium">{{ $assignment->course->name }}</span>
+                        <span class="text-xs text-indigo-200 font-medium">{{ $effCourse?->name ?? 'Course' }}</span>
                     </div>
                     <h1 class="text-2xl font-black tracking-tight text-white">{{ $assignment->title }}</h1>
                     @if($assignment->description)
@@ -226,7 +230,7 @@
             
             const opt = {
                 margin:       [8, 8, 8, 8],
-                filename:     '{{ Str::slug($assignment->course->code . "_" . $assignment->title . "_" . $user->username) }}.pdf',
+                filename:     '{{ Str::slug(($effCourse?->code ?? "course") . "_" . $assignment->title . "_" . $user->username) }}.pdf',
                 image:        { type: 'jpeg', quality: 0.98 },
                 html2canvas:  { scale: 2, useCORS: true },
                 jsPDF:        { unit: 'mm', format: 'a4', orientation: 'portrait' }

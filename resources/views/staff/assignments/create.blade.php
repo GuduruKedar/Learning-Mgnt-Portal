@@ -112,8 +112,14 @@
                                         <select name="course_id" class="tomselect-course w-full text-sm" required>
                                             <option value="">-- Choose Assigned Course --</option>
                                             @foreach($assignedCourses as $course)
-                                                <option value="{{ $course->id }}" {{ (old('course_id', $selectedCourseId) == $course->id) ? 'selected' : '' }}>
-                                                    {{ $course->code }} - {{ $course->name }} @if($course->regulation)({{ $course->regulation->code ?: $course->regulation->name }}{{ !empty($course->regulation->curriculum) ? ' • ' . $course->regulation->curriculum : '' }})@endif
+                                                @php $optVal = $course->select_value ?? (string) $course->id; @endphp
+                                                <option value="{{ $optVal }}" {{ ((string) old('course_id', $selectedCourseId) === (string) $optVal) ? 'selected' : '' }}>
+                                                    {{ $course->code }} - {{ $course->name }}
+                                                    @if(!empty($course->is_one_credit))
+                                                        [One Credit Course • 1 Credit]
+                                                    @elseif($course->regulation)
+                                                        ({{ $course->regulation->code ?: $course->regulation->name }}{{ !empty($course->regulation->curriculum) ? ' • ' . $course->regulation->curriculum : '' }})
+                                                    @endif
                                                 </option>
                                             @endforeach
                                         </select>
@@ -307,8 +313,14 @@
                                     <select name="course_id" class="tomselect-course w-full text-sm" required>
                                         <option value="">-- Choose Course --</option>
                                         @foreach($assignedCourses as $course)
-                                            <option value="{{ $course->id }}" {{ (old('course_id', $selectedCourseId) == $course->id) ? 'selected' : '' }}>
-                                                {{ $course->code }} - {{ $course->name }} @if($course->regulation)({{ $course->regulation->code ?: $course->regulation->name }}{{ !empty($course->regulation->curriculum) ? ' • ' . $course->regulation->curriculum : '' }})@endif
+                                            @php $optVal = $course->select_value ?? (string) $course->id; @endphp
+                                            <option value="{{ $optVal }}" {{ ((string) old('course_id', $selectedCourseId) === (string) $optVal) ? 'selected' : '' }}>
+                                                {{ $course->code }} - {{ $course->name }}
+                                                @if(!empty($course->is_one_credit))
+                                                    [One Credit Course • 1 Credit]
+                                                @elseif($course->regulation)
+                                                    ({{ $course->regulation->code ?: $course->regulation->name }}{{ !empty($course->regulation->curriculum) ? ' • ' . $course->regulation->curriculum : '' }})
+                                                @endif
                                             </option>
                                         @endforeach
                                     </select>

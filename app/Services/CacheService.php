@@ -338,6 +338,22 @@ class CacheService
         Cache::forget('lms_course_materials_' . $courseId);
     }
 
+    public static function getOneCreditCourseMaterials($oneCreditCourseId)
+    {
+        $key = 'lms_occ_materials_' . $oneCreditCourseId;
+        return Cache::remember($key, self::TTL_1_HOUR, function () use ($oneCreditCourseId) {
+            return CourseMaterial::with(['staff.profile'])
+                ->where('one_credit_course_id', $oneCreditCourseId)
+                ->latest()
+                ->get();
+        });
+    }
+
+    public static function invalidateOneCreditCourseMaterials($oneCreditCourseId): void
+    {
+        Cache::forget('lms_occ_materials_' . $oneCreditCourseId);
+    }
+
     // -------------------------------------------------------------
     // 12. COURSE SYLLABUS & OUTLINES (2 Hours)
     // -------------------------------------------------------------

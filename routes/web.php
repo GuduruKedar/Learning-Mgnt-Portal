@@ -33,6 +33,8 @@ Route::middleware('auth')->group(function () {
     Route::middleware('role:sta,admin,sa')->group(function () {
         Route::get('/staff/courses/{course}', [\App\Http\Controllers\CourseMaterialController::class, 'index'])->name('staff.courses.materials');
         Route::post('/staff/courses/{course}/materials', [\App\Http\Controllers\CourseMaterialController::class, 'store'])->name('staff.courses.materials.store');
+        Route::get('/staff/one-credit-courses/{course}', [\App\Http\Controllers\CourseMaterialController::class, 'oneCreditCourseHub'])->name('staff.one_credit_courses.materials');
+        Route::post('/staff/one-credit-courses/{course}/materials', [\App\Http\Controllers\CourseMaterialController::class, 'storeOneCreditMaterial'])->name('staff.one_credit_courses.materials.store');
         Route::post('/staff/materials/analyze-url', [\App\Http\Controllers\CourseMaterialController::class, 'analyzeUrlApi'])->name('staff.materials.analyze_url');
         Route::put('/staff/materials/{material}', [\App\Http\Controllers\CourseMaterialController::class, 'update'])->name('staff.courses.materials.update');
         Route::delete('/staff/materials/{material}', [\App\Http\Controllers\CourseMaterialController::class, 'destroy'])->name('staff.courses.materials.destroy');
@@ -97,6 +99,35 @@ Route::middleware('auth')->group(function () {
             Route::delete('/academic/dynamic-mappings', [\App\Http\Controllers\SchoolDepartmentController::class, 'destroyDynamicMapping'])->name('academic.dynamic_mappings.destroy');
             Route::get('/academic/test-register-number', [\App\Http\Controllers\SchoolDepartmentController::class, 'testRegisterNumber'])->name('academic.register_number.test');
         });
+    });
+
+    // ==========================================
+    // Interaction Course Routes (Super Admin Only: Role sa)
+    // ==========================================
+    Route::middleware('role:sa')->group(function () {
+        Route::get('/interaction-course/one-credit-courses', [\App\Http\Controllers\InteractionCourseController::class, 'oneCreditCourses'])->name('interaction.one_credit_courses.index');
+        Route::post('/interaction-course/one-credit-courses', [\App\Http\Controllers\InteractionCourseController::class, 'storeOneCreditCourse'])->name('interaction.one_credit_courses.store');
+        Route::put('/interaction-course/one-credit-courses/{id}', [\App\Http\Controllers\InteractionCourseController::class, 'updateOneCreditCourse'])->name('interaction.one_credit_courses.update');
+        Route::delete('/interaction-course/one-credit-courses/{id}', [\App\Http\Controllers\InteractionCourseController::class, 'destroyOneCreditCourse'])->name('interaction.one_credit_courses.destroy');
+        Route::get('/interaction-course/one-credit-courses/{id}/details', [\App\Http\Controllers\InteractionCourseController::class, 'courseDetails'])->name('interaction.one_credit_courses.details');
+
+        // Faculty Enrollment (Super Admin Only)
+        Route::get('/interaction-course/one-credit-courses/{id}/faculty', [\App\Http\Controllers\InteractionCourseController::class, 'fetchFacultyCandidates'])->name('interaction.one_credit_courses.faculty.list');
+        Route::post('/interaction-course/one-credit-courses/{id}/faculty/enroll', [\App\Http\Controllers\InteractionCourseController::class, 'enrollFaculty'])->name('interaction.one_credit_courses.faculty.enroll');
+        Route::delete('/interaction-course/one-credit-courses/{id}/faculty/{facultyId}', [\App\Http\Controllers\InteractionCourseController::class, 'unenrollFaculty'])->name('interaction.one_credit_courses.faculty.unenroll');
+
+        // Student Enrollment (Super Admin Only)
+        Route::get('/interaction-course/one-credit-courses/students/sample-excel', [\App\Http\Controllers\InteractionCourseController::class, 'downloadStudentSampleExcel'])->name('interaction.one_credit_courses.students.sample_excel');
+        Route::get('/interaction-course/one-credit-courses/{id}/students', [\App\Http\Controllers\InteractionCourseController::class, 'fetchStudentCandidates'])->name('interaction.one_credit_courses.students.list');
+        Route::post('/interaction-course/one-credit-courses/{id}/students/enroll', [\App\Http\Controllers\InteractionCourseController::class, 'enrollStudents'])->name('interaction.one_credit_courses.students.enroll');
+        Route::post('/interaction-course/one-credit-courses/{id}/students/bulk-regno', [\App\Http\Controllers\InteractionCourseController::class, 'bulkEnrollStudentsByRegNo'])->name('interaction.one_credit_courses.students.bulk_regno');
+        Route::post('/interaction-course/one-credit-courses/{id}/students/bulk-excel', [\App\Http\Controllers\InteractionCourseController::class, 'bulkEnrollStudentsByExcel'])->name('interaction.one_credit_courses.students.bulk_excel');
+        Route::delete('/interaction-course/one-credit-courses/{id}/students/{studentId}', [\App\Http\Controllers\InteractionCourseController::class, 'unenrollStudent'])->name('interaction.one_credit_courses.students.unenroll');
+    });
+
+    // Faculty Read-Only View for Assigned One Credit Courses
+    Route::middleware('role:sta')->group(function () {
+        Route::get('/faculty/one-credit-courses/{id}/students', [\App\Http\Controllers\InteractionCourseController::class, 'facultyEnrolledStudents'])->name('faculty.one_credit_courses.students');
     });
 
     // ==========================================
@@ -241,6 +272,7 @@ Route::middleware('auth')->group(function () {
             
             Route::get('/student/my-courses', [\App\Http\Controllers\StudentEnrollmentController::class, 'myCourses'])->name('student.courses.index');
             Route::get('/student/my-courses/{course}/materials', [\App\Http\Controllers\StudentEnrollmentController::class, 'courseMaterials'])->name('student.courses.materials');
+            Route::get('/student/one-credit-courses/{course}/materials', [\App\Http\Controllers\StudentEnrollmentController::class, 'oneCreditCourseMaterials'])->name('student.one_credit_courses.materials');
 
             // Student Assignments
             Route::get('/student/assignments', [\App\Http\Controllers\StudentAssignmentController::class, 'index'])->name('student.assignments.index');

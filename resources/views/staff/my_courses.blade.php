@@ -821,9 +821,10 @@
                     @else
                         <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5" id="assignmentsGrid">
                             @foreach($assignments as $assignment)
+                                @php $effAssignCourse = $assignment->effective_course; @endphp
                                 <div class="assignment-card bg-white dark:bg-[#151B23] rounded-xl border border-slate-200/90 dark:border-slate-800 shadow-[0_1px_3px_rgba(0,0,0,0.04)] hover:shadow-md hover:border-slate-300 dark:hover:border-slate-700 transition-all flex flex-col justify-between overflow-hidden"
-                                     data-course-id="{{ $assignment->course_id }}"
-                                     data-search="{{ strtolower($assignment->title . ' ' . ($assignment->course->name ?? '') . ' ' . ($assignment->course->code ?? '')) }}">
+                                     data-course-id="{{ $assignment->one_credit_course_id ? 'occ-' . $assignment->one_credit_course_id : $assignment->course_id }}"
+                                     data-search="{{ strtolower($assignment->title . ' ' . ($effAssignCourse?->name ?? '') . ' ' . ($effAssignCourse?->code ?? '')) }}">
                                     <!-- Subtle Top Accent Line -->
                                     <div class="h-0.5 bg-slate-200 dark:bg-slate-700 group-hover:bg-purple-500 transition-colors duration-200"></div>
 
@@ -832,7 +833,7 @@
                                             <!-- Course Code & Due Date Badge -->
                                             <div class="flex items-center justify-between gap-2 mb-3">
                                                 <span class="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-semibold font-mono bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
-                                                    {{ $assignment->course->code ?? 'Course' }}
+                                                    {{ $effAssignCourse?->code ?? 'Course' }}
                                                 </span>
                                                 @if($assignment->due_date)
                                                     <span class="inline-flex items-center text-[11px] font-medium {{ $assignment->isPastDue() ? 'text-red-700 dark:text-red-400 bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800/60' : 'text-slate-600 dark:text-slate-400 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700' }} px-2.5 py-0.5 rounded-md">
@@ -849,7 +850,10 @@
 
                                             <!-- Course Name -->
                                             <p class="text-xs text-slate-500 dark:text-slate-400 font-medium mb-3">
-                                                {{ $assignment->course->name ?? 'Course' }}
+                                                {{ $effAssignCourse?->name ?? 'Course' }}
+                                                @if($assignment->one_credit_course_id)
+                                                    <span class="ml-1 inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-purple-50 text-purple-700 border border-purple-200">1 Credit</span>
+                                                @endif
                                             </p>
 
                                             @if($assignment->description)

@@ -188,15 +188,23 @@
                                 </thead>
                                 <tbody class="bg-white dark:bg-[#151B23] divide-y divide-slate-100 dark:divide-[#273244]">
                                     @forelse($enrolledCourses as $course)
+                                    @php $isOccCourse = !empty($course->is_one_credit); @endphp
                                     <tr class="hover:bg-slate-50/80 dark:hover:bg-[#1C2430]/60 transition-colors">
                                         <td class="px-6 py-4">
                                             <div class="text-sm font-bold text-slate-900 dark:text-[#F8FAFC] break-words hover-theme-text transition-colors">{{ $course->name }}</div>
-                                            @if($course->code)
-                                            <div class="text-xs text-slate-500 dark:text-[#94A3B8] font-mono mt-0.5">{{ $course->code }}</div>
-                                            @endif
+                                            <div class="flex items-center gap-2 flex-wrap mt-0.5">
+                                                @if($course->code)
+                                                    <span class="text-xs text-slate-500 dark:text-[#94A3B8] font-mono">{{ $course->code }}</span>
+                                                @endif
+                                                @if($isOccCourse)
+                                                    <span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold bg-purple-50 text-purple-700 border border-purple-200">
+                                                        One Credit Course &bull; 1 Credit
+                                                    </span>
+                                                @endif
+                                            </div>
                                         </td>
                                         <td class="px-6 py-4 text-right sm:text-left whitespace-nowrap">
-                                            <a href="{{ route('student.courses.materials', $course->id) }}" class="btn-theme-ghost inline-flex items-center text-xs font-bold px-3 py-1.5 rounded-xl transition-all">
+                                            <a href="{{ $isOccCourse ? route('student.one_credit_courses.materials', $course->id) : route('student.courses.materials', $course->id) }}" class="btn-theme-ghost inline-flex items-center text-xs font-bold px-3 py-1.5 rounded-xl transition-all">
                                                 View Materials &rarr;
                                             </a>
                                         </td>

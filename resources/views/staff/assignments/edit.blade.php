@@ -73,8 +73,14 @@
                                     <label class="block text-sm font-semibold text-gray-700 mb-1.5">Assigned Course <span class="text-red-500">*</span></label>
                                     <select name="course_id" required class="w-full text-sm border border-gray-300 rounded-lg p-2.5 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 bg-white">
                                         @foreach($assignedCourses as $course)
-                                            <option value="{{ $course->id }}" {{ (old('course_id', $assignment->course_id) == $course->id) ? 'selected' : '' }}>
-                                                {{ $course->code }} - {{ $course->name }} @if($course->regulation)({{ $course->regulation->code ?: $course->regulation->name }}{{ !empty($course->regulation->curriculum) ? ' • ' . $course->regulation->curriculum : '' }})@endif
+                                            @php $optVal = $course->select_value ?? (string) $course->id; @endphp
+                                            <option value="{{ $optVal }}" {{ ((string) old('course_id', $selectedCourseValue ?? $assignment->course_id) === (string) $optVal) ? 'selected' : '' }}>
+                                                {{ $course->code }} - {{ $course->name }}
+                                                @if(!empty($course->is_one_credit))
+                                                    [One Credit Course • 1 Credit]
+                                                @elseif($course->regulation)
+                                                    ({{ $course->regulation->code ?: $course->regulation->name }}{{ !empty($course->regulation->curriculum) ? ' • ' . $course->regulation->curriculum : '' }})
+                                                @endif
                                             </option>
                                         @endforeach
                                     </select>

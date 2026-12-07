@@ -76,7 +76,10 @@ class AssignmentStudentSummarySheet implements FromArray, WithHeadings, WithTitl
     public function array(): array
     {
         $rows = [];
-        $enrolledStudents = $this->assignment->course->enrollments;
+        $courseModel = $this->assignment->effective_course;
+        $enrolledStudents = $this->assignment->isPrivate()
+            ? $this->assignment->assignedStudents
+            : ($courseModel?->enrollments ?? collect());
         $submissionsByStudent = $this->assignment->submissions->keyBy('student_id');
         $maxMarks = $this->assignment->max_marks ?: 1;
 
@@ -110,8 +113,8 @@ class AssignmentStudentSummarySheet implements FromArray, WithHeadings, WithTitl
                 $student->username,
                 trim($student->first_name . ' ' . $student->last_name),
                 $student->profile->email ?? ($student->email ?? 'N/A'),
-                $this->assignment->course->code,
-                $this->assignment->course->name,
+                $courseModel?->code ?? 'N/A',
+                $courseModel?->name ?? 'One Credit Course',
                 $this->assignment->title,
                 $hasSubmitted ? 'Submitted & Graded' : 'Pending Submission',
                 $hasSubmitted ? $marksObtained : '0',
@@ -190,7 +193,10 @@ class AssignmentDetailedResponsesSheet implements FromArray, WithHeadings, WithT
     public function array(): array
     {
         $rows = [];
-        $enrolledStudents = $this->assignment->course->enrollments;
+        $courseModel = $this->assignment->effective_course;
+        $enrolledStudents = $this->assignment->isPrivate()
+            ? $this->assignment->assignedStudents
+            : ($courseModel?->enrollments ?? collect());
         $submissionsByStudent = $this->assignment->submissions->keyBy('student_id');
         $questions = $this->assignment->questions;
         $maxMarks = $this->assignment->max_marks ?: 1;

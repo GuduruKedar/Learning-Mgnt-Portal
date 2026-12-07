@@ -117,12 +117,14 @@ return [
 
     /*
     |--------------------------------------------------------------------------
-    | Administrator Alert Notification Recipient
+    | Administrator Alert Notification Recipient & Toggle
     |--------------------------------------------------------------------------
     |
-    | Destination address for 500 error reports and critical system notifications.
+    | Destination address for 500 error reports and critical system notifications,
+    | and master toggle to enable/disable automated error email alerts.
     |
     */
+    'error_alerts_enabled' => env('ERROR_MAIL_ALERTS_ENABLED', false),
     'admin_alert_email' => env('ADMIN_ALERT_EMAIL', 'web@vignan.ac.in'),
 
 ];

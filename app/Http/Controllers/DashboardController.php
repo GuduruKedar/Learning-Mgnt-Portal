@@ -291,7 +291,10 @@ class DashboardController extends Controller
                         });
                     }
                 });
-            $recentMaterials = $recentMaterialsQuery->latest()->take(5)->get();
+            $recentMaterials = \App\Services\OneCreditCourseProgressService::filterUnlockedMaterials(
+                $recentMaterialsQuery->latest()->take(20)->get(),
+                $student
+            )->take(5);
             $totalMaterialsCount = (clone $recentMaterialsQuery)->count();
 
             return view('student_dashboard', compact(

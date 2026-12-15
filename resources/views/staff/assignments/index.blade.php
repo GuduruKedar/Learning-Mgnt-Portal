@@ -25,6 +25,17 @@
         <main class="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8 bg-gray-50">
             <div class="w-full space-y-6">
 
+                <!-- Back Navigation -->
+                <nav class="flex items-center gap-2 text-xs font-semibold text-gray-500 flex-wrap">
+                    <a href="{{ route('staff.courses.index') }}" class="inline-flex items-center gap-1.5 text-indigo-600 hover:text-indigo-800 bg-white dark:bg-[#151B23] dark:text-indigo-400 dark:border-[#273244] px-3.5 py-1.5 rounded-lg border border-gray-200 shadow-2xs hover:shadow transition-all">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"></path></svg>
+                        <span>Back to My Courses</span>
+                    </a>
+                    <a href="{{ route('dashboard') }}" class="inline-flex items-center gap-1.5 text-gray-600 hover:text-indigo-700 bg-white dark:bg-[#151B23] dark:text-slate-300 dark:border-[#273244] px-3 py-1.5 rounded-lg border border-gray-200 shadow-2xs hover:shadow transition-all">
+                        <span>Dashboard</span>
+                    </a>
+                </nav>
+
                 <!-- Flash Alerts -->
                 @if(session('success'))
                 <div class="bg-emerald-50 border-l-4 border-emerald-500 p-4 rounded-r-lg shadow-sm flex items-start justify-between">

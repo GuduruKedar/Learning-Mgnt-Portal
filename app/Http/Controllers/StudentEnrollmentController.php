@@ -245,6 +245,7 @@ class StudentEnrollmentController extends Controller
 
         // Fetch materials with cache
         $materials = \App\Services\CacheService::getCourseMaterials($course->id);
+        $customDivisions = $course->divisions()->orderBy('name')->pluck('name');
 
         // Fetch enrolled courses for switcher & navigation
         $regularCourses = $student->enrolledCourses()->withCount('materials')->get();
@@ -254,7 +255,7 @@ class StudentEnrollmentController extends Controller
         }
         $enrolledCourses = $regularCourses->concat($civilCourses);
 
-        return view('student.courses.materials', compact('course', 'materials', 'enrolledCourses'));
+        return view('student.courses.materials', compact('course', 'materials', 'enrolledCourses', 'customDivisions'));
     }
 
     /**
@@ -272,9 +273,32 @@ class StudentEnrollmentController extends Controller
         }
 
         $materials = \App\Services\CacheService::getOneCreditCourseMaterials($course->id);
+        $customDivisions = $course->divisions()->orderBy('name')->pluck('name');
         $enrolledCourses = $student->enrolledCourses()->withCount('materials')->get();
         $isOneCreditCourse = true;
 
-        return view('student.courses.materials', compact('course', 'materials', 'enrolledCourses', 'isOneCreditCourse'));
+        $progress = \App\Services\OneCreditCourseProgressService::evaluate($course, $student);
+        $hasCourseStructure = $progress['has_structure'];
+        $courseStepsProgress = $progress['steps'];
+        $unassignedMaterials = $progress['unassigned_materials'];
+        $unassignedAssignments = $progress['unassigned_assignments'];
+        $submissionsByAssignment = $progress['submissions_by_assignment'];
+
+        if ($hasCourseStructure) {
+            $materials = \App\Services\OneCreditCourseProgressService::filterUnlockedMaterials($materials, $student);
+        }
+
+        return view('student.courses.materials', compact(
+            'course',
+            'materials',
+            'enrolledCourses',
+            'isOneCreditCourse',
+            'customDivisions',
+            'hasCourseStructure',
+            'courseStepsProgress',
+            'unassignedMaterials',
+            'unassignedAssignments',
+            'submissionsByAssignment'
+        ));
     }
 }

@@ -18,23 +18,22 @@ class StudentAssignmentController extends Controller
     {
         $user = Auth::user();
 
-        // Get enrolled course IDs (enrolled or having private assignments assigned to student)
+        $filterCourse = (string) $request->get('course_id', '');
+        if ($filterCourse !== '' && str_starts_with($filterCourse, 'occ-')) {
+            $occId = (int) substr($filterCourse, 4);
+            if ($occId > 0) {
+                return redirect()->route('student.one_credit_courses.materials', $occId);
+            }
+        }
+
+        // Get enrolled regular course IDs (enrolled or having private assignments assigned to student)
         $enrolledCourseIds = Course::where(function ($cq) use ($user) {
             $cq->whereHas('enrollments', fn($q) => $q->where('users.id', $user->id))
               ->orWhereHas('assignments', fn($aq) => $aq->where('type', 'private')->whereHas('assignedStudents', fn($asq) => $asq->where('users.id', $user->id)));
         })->pluck('id');
 
-        // Get active One Credit Courses where student is enrolled or has private assignments
-        $enrolledOccIds = OneCreditCourse::where('status', 'active')
-            ->where(function ($cq) use ($user) {
-                $cq->whereHas('students', fn($q) => $q->where('users.id', $user->id))
-                   ->orWhereHas('assignments', fn($aq) => $aq->where('type', 'private')->whereHas('assignedStudents', fn($asq) => $asq->where('users.id', $user->id)));
-            })->pluck('id');
-
-        $query = Assignment::where(function ($cq) use ($enrolledCourseIds, $enrolledOccIds) {
-                $cq->whereIn('course_id', $enrolledCourseIds)
-                   ->orWhereIn('one_credit_course_id', $enrolledOccIds);
-            })
+        $query = Assignment::whereIn('course_id', $enrolledCourseIds)
+            ->whereNull('one_credit_course_id')
             ->whereIn('status', ['published', 'closed'])
             ->where(function($q) use ($user) {
                 $q->where('type', 'public')
@@ -46,17 +45,12 @@ class StudentAssignmentController extends Controller
                           });
                   });
             })
-            ->with(['course', 'oneCreditCourse', 'staff', 'questions', 'submissions' => function ($q) use ($user) {
+            ->with(['course', 'staff', 'questions', 'submissions' => function ($q) use ($user) {
                 $q->where('student_id', $user->id);
             }]);
 
-        if ($request->filled('course_id')) {
-            $filterCourse = (string) $request->course_id;
-            if (str_starts_with($filterCourse, 'occ-')) {
-                $query->where('one_credit_course_id', (int) substr($filterCourse, 4));
-            } else {
-                $query->where('course_id', $filterCourse);
-            }
+        if ($filterCourse !== '' && !str_starts_with($filterCourse, 'occ-')) {
+            $query->where('course_id', $filterCourse);
         }
 
         if ($request->filled('search')) {
@@ -67,16 +61,12 @@ class StudentAssignmentController extends Controller
                   ->orWhereHas('course', function ($cq) use ($search) {
                       $cq->where('name', 'like', "%{$search}%")
                          ->orWhere('code', 'like', "%{$search}%");
-                  })
-                  ->orWhereHas('oneCreditCourse', function ($cq) use ($search) {
-                      $cq->where('name', 'like', "%{$search}%")
-                         ->orWhere('code', 'like', "%{$search}%");
                   });
             });
         }
 
         $allAssignments = $query->orderBy('due_date', 'asc')->orderBy('created_at', 'asc')->orderBy('id', 'asc')->get();
-        $lockStateByAssignmentId = $this->buildOneCreditLockMap($user, $enrolledOccIds->all());
+        $lockStateByAssignmentId = [];
 
         $tab = $request->get('tab', 'all');
         $filteredAssignments = $allAssignments->filter(function ($assignment) use ($tab) {
@@ -116,13 +106,7 @@ class StudentAssignmentController extends Controller
             return $course;
         });
 
-        $oneCreditEnrolledCourses = OneCreditCourse::whereIn('id', $enrolledOccIds)->orderBy('code')->get()->map(function ($occ) {
-            $occ->select_value = 'occ-' . $occ->id;
-            $occ->is_one_credit = true;
-            return $occ;
-        });
-
-        $enrolledCourses = $regularEnrolledCourses->concat($oneCreditEnrolledCourses);
+        $enrolledCourses = $regularEnrolledCourses;
 
         return view('student.assignments.index', compact(
             'filteredAssignments',
@@ -153,9 +137,8 @@ class StudentAssignmentController extends Controller
         $lockState = $this->evaluateOneCreditLock($assignment, $user);
         if ($lockState['is_locked']) {
             $blockingTitle = $lockState['blocking_assignment']?->title ?? 'the previous assessment';
-            return redirect()->route('student.assignments.index', [
-                'course_id' => 'occ-' . $assignment->one_credit_course_id,
-            ])->with('error', "This One Credit Course assessment is locked. Please complete \"{$blockingTitle}\" first to unlock it.");
+            return redirect()->route('student.one_credit_courses.materials', $assignment->one_credit_course_id)
+                ->with('error', "This One Credit Course assessment is locked. Please complete \"{$blockingTitle}\" first to unlock it.");
         }
 
         $assignment->load(['course.department', 'oneCreditCourse.department', 'staff', 'questions']);
@@ -219,9 +202,8 @@ class StudentAssignmentController extends Controller
         $lockState = $this->evaluateOneCreditLock($assignment, $user);
         if ($lockState['is_locked']) {
             $blockingTitle = $lockState['blocking_assignment']?->title ?? 'the previous assessment';
-            return redirect()->route('student.assignments.index', [
-                'course_id' => 'occ-' . $assignment->one_credit_course_id,
-            ])->with('error', "Submission blocked: please complete \"{$blockingTitle}\" first to unlock this One Credit Course assessment.");
+            return redirect()->route('student.one_credit_courses.materials', $assignment->one_credit_course_id)
+                ->with('error', "Submission blocked: please complete \"{$blockingTitle}\" first to unlock this One Credit Course assessment.");
         }
 
         $submission = AssignmentSubmission::where('assignment_id', $assignment->id)
@@ -418,9 +400,9 @@ class StudentAssignmentController extends Controller
     }
 
     /**
-     * Build sequential lock state per assignment ID for One Credit Courses.
-     * Normal curriculum courses never have sequential locking; One Credit Course
-     * assessments unlock strictly in sequence as each preceding assessment is completed.
+     * Build sequential lock state per assignment ID for One Credit Courses
+     * via the shared OneCreditCourseProgressService (step-wise when configured,
+     * falling back to sequential assignment unlock otherwise).
      */
     private function buildOneCreditLockMap(User $user, array $occIds): array
     {
@@ -429,57 +411,13 @@ class StudentAssignmentController extends Controller
             return [];
         }
 
-        $occAssignments = Assignment::whereIn('one_credit_course_id', $occIds)
-            ->whereIn('status', ['published', 'closed'])
-            ->where(function ($q) use ($user) {
-                $q->where('type', 'public')
-                  ->orWhereNull('type')
-                  ->orWhere(function ($sub) use ($user) {
-                      $sub->where('type', 'private')
-                          ->whereHas('assignedStudents', fn($sq) => $sq->where('users.id', $user->id));
-                  });
-            })
-            ->orderBy('created_at', 'asc')
-            ->orderBy('id', 'asc')
-            ->get();
-
-        if ($occAssignments->isEmpty()) {
-            return [];
-        }
-
-        $submittedIds = AssignmentSubmission::where('student_id', $user->id)
-            ->whereIn('assignment_id', $occAssignments->pluck('id'))
-            ->pluck('assignment_id')
-            ->flip();
-
+        $courses = OneCreditCourse::whereIn('id', $occIds)->get();
         $lockMap = [];
-        foreach ($occAssignments->groupBy('one_credit_course_id') as $group) {
-            $ordered = $group->values();
-            $totalInSeq = $ordered->count();
-            $firstBlocking = null;
 
-            foreach ($ordered as $idx => $item) {
-                $isSubmitted = $submittedIds->has($item->id);
-                if ($isSubmitted) {
-                    $lockMap[$item->id] = [
-                        'is_locked' => false,
-                        'blocking_assignment' => null,
-                        'sequence_number' => $idx + 1,
-                        'total_in_sequence' => $totalInSeq,
-                    ];
-                    continue;
-                }
-
-                $lockMap[$item->id] = [
-                    'is_locked' => $firstBlocking !== null,
-                    'blocking_assignment' => $firstBlocking,
-                    'sequence_number' => $idx + 1,
-                    'total_in_sequence' => $totalInSeq,
-                ];
-
-                if ($firstBlocking === null) {
-                    $firstBlocking = $item;
-                }
+        foreach ($courses as $course) {
+            $progress = \App\Services\OneCreditCourseProgressService::evaluate($course, $user);
+            foreach ($progress['assignment_lock_map'] as $assignId => $state) {
+                $lockMap[$assignId] = $state;
             }
         }
 

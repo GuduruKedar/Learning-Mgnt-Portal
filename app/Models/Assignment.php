@@ -12,6 +12,7 @@ class Assignment extends Model
     protected $fillable = [
         'course_id',
         'one_credit_course_id',
+        'one_credit_step_id',
         'staff_id',
         'title',
         'description',
@@ -35,6 +36,11 @@ class Assignment extends Model
     public function oneCreditCourse()
     {
         return $this->belongsTo(OneCreditCourse::class, 'one_credit_course_id');
+    }
+
+    public function oneCreditStep()
+    {
+        return $this->belongsTo(OneCreditCourseStep::class, 'one_credit_step_id');
     }
 
     /**

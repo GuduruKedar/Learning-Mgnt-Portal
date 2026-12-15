@@ -3,8 +3,13 @@
 namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
+use App\Models\Assignment;
 use App\Models\Course;
+use App\Models\CourseDivision;
 use App\Models\CourseMaterial;
+use App\Models\OneCreditCourse;
+use App\Models\OneCreditCourseStep;
+use App\Models\OneCreditCourseStepDivision;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
 
@@ -81,6 +86,13 @@ class CourseMaterialController extends Controller
 
         $totalAssignmentsCount = \App\Models\Assignment::where('staff_id', $user->id)->count();
 
+        $customDivisions = CourseDivision::where(function ($q) use ($courseIds, $user) {
+            if ($courseIds->isNotEmpty()) {
+                $q->whereIn('course_id', $courseIds);
+            }
+            $q->orWhere('staff_id', $user->id);
+        })->orderBy('name')->pluck('name')->unique()->values();
+
         return view('staff.my_courses', compact(
             'groupedCourses', 
             'recentUploads', 
@@ -88,7 +100,8 @@ class CourseMaterialController extends Controller
             'allMaterials',
             'assignments',
             'totalMaterialsCount',
-            'totalAssignmentsCount'
+            'totalAssignmentsCount',
+            'customDivisions'
         ));
     }
 
@@ -180,6 +193,7 @@ class CourseMaterialController extends Controller
         $draftAssignmentsCount = $assignments->where('status', 'draft')->count();
 
         $enrolledStudentsCount = $course->enrollments ? $course->enrollments->count() : 0;
+        $customDivisions = $course->divisions()->orderBy('name')->pluck('name');
 
         return view('staff.course_materials', compact(
             'course', 
@@ -192,7 +206,8 @@ class CourseMaterialController extends Controller
             'totalAssignmentsCount',
             'activeAssignmentsCount',
             'draftAssignmentsCount',
-            'enrolledStudentsCount'
+            'enrolledStudentsCount',
+            'customDivisions'
         ));
     }
 
@@ -252,6 +267,14 @@ class CourseMaterialController extends Controller
         $draftAssignmentsCount = $assignments->where('status', 'draft')->count();
         $enrolledStudentsCount = $course->enrollments ? $course->enrollments->count() : 0;
         $isOneCreditCourse = true;
+        $customDivisions = $course->divisions()->orderBy('name')->pluck('name');
+        $courseSteps = $course->steps()
+            ->with([
+                'divisions',
+                'materials' => fn($q) => $q->orderBy('created_at')->orderBy('id'),
+                'assignments' => fn($q) => $q->withCount(['questions', 'submissions'])->orderBy('created_at')->orderBy('id'),
+            ])
+            ->get();
 
         return view('staff.course_materials', compact(
             'course',
@@ -265,7 +288,9 @@ class CourseMaterialController extends Controller
             'activeAssignmentsCount',
             'draftAssignmentsCount',
             'enrolledStudentsCount',
-            'isOneCreditCourse'
+            'isOneCreditCourse',
+            'customDivisions',
+            'courseSteps'
         ));
     }
 
@@ -316,6 +341,347 @@ class CourseMaterialController extends Controller
         }
 
         return $this->saveMaterialRecord($request, $course, $user, true);
+    }
+
+    /**
+     * Create a custom course material division for a regular curriculum course.
+     */
+    public function storeDivision(Request $request, $course_id)
+    {
+        $user = Auth::user();
+        if (!in_array($user->role, ['sta', 'admin', 'sa'])) {
+            abort(403);
+        }
+
+        $course = Course::findOrFail($course_id);
+
+        $isAssigned = $course->staff->contains($user->id);
+        $isPrivileged = in_array($user->role, ['sa', 'admin']);
+        if (!$isAssigned && !$isPrivileged) {
+            abort(403, 'You do not have permission to modify this course.');
+        }
+
+        if ($user->role === 'admin' && !empty($user->profile?->departments_id) && $course->department_id !== $user->profile?->departments_id) {
+            abort(403, 'You do not have permission to modify courses outside your department.');
+        }
+
+        return $this->handleCreateDivisionRequest($request, $course, $user, false);
+    }
+
+    /**
+     * Create a custom course material division for a One Credit Course.
+     */
+    public function storeOneCreditDivision(Request $request, $course_id)
+    {
+        $user = Auth::user();
+        if (!in_array($user->role, ['sta', 'admin', 'sa'])) {
+            abort(403);
+        }
+
+        $course = OneCreditCourse::findOrFail($course_id);
+
+        $isAssigned = $course->faculty->contains($user->id);
+        $isPrivileged = in_array($user->role, ['sa', 'admin']);
+        if (!$isAssigned && !$isPrivileged) {
+            abort(403, 'You do not have permission to modify this one credit course.');
+        }
+
+        if ($user->role === 'admin' && !empty($user->profile?->departments_id) && !empty($course->department_id) && $course->department_id !== $user->profile?->departments_id) {
+            abort(403, 'You do not have permission to modify courses outside your department.');
+        }
+
+        return $this->handleCreateDivisionRequest($request, $course, $user, true);
+    }
+
+    /**
+     * Authorize faculty / admin access to modify a One Credit Course.
+     */
+    private function authorizeOneCreditCourseAccess($user, $courseId): OneCreditCourse
+    {
+        if (!in_array($user->role, ['sta', 'admin', 'sa'])) {
+            abort(403);
+        }
+
+        $course = OneCreditCourse::findOrFail($courseId);
+        $isAssigned = $course->faculty->contains($user->id);
+        $isPrivileged = in_array($user->role, ['sa', 'admin']);
+
+        if (!$isAssigned && !$isPrivileged) {
+            abort(403, 'You do not have permission to modify this one credit course.');
+        }
+
+        if ($user->role === 'admin' && !empty($user->profile?->departments_id) && !empty($course->department_id) && $course->department_id !== $user->profile?->departments_id) {
+            abort(403, 'You do not have permission to modify courses outside your department.');
+        }
+
+        return $course;
+    }
+
+    /**
+     * Create a new ordered Step inside a One Credit Course structure.
+     */
+    public function storeOneCreditStep(Request $request, $course_id)
+    {
+        $user = Auth::user();
+        $course = $this->authorizeOneCreditCourseAccess($user, $course_id);
+
+        $validated = $request->validate([
+            'title' => 'required|string|max:150',
+            'description' => 'nullable|string|max:1000',
+            'material_ids' => 'nullable|array',
+            'material_ids.*' => 'integer',
+            'divisions' => 'nullable|array',
+            'divisions.*' => 'string|max:100',
+            'assignment_ids' => 'nullable|array',
+            'assignment_ids.*' => 'integer',
+        ], [
+            'title.required' => 'Please enter a step title (e.g., Step 1: Fundamentals).',
+        ]);
+
+        $nextOrder = ((int) $course->steps()->max('step_order')) + 1;
+        $step = OneCreditCourseStep::create([
+            'one_credit_course_id' => $course->id,
+            'title' => trim($validated['title']),
+            'description' => !empty($validated['description']) ? trim($validated['description']) : null,
+            'step_order' => $nextOrder,
+            'created_by' => $user->id,
+        ]);
+
+        $this->syncOneCreditStepItems(
+            $course,
+            $step,
+            $validated['material_ids'] ?? [],
+            $validated['divisions'] ?? [],
+            $validated['assignment_ids'] ?? [],
+            $user->id
+        );
+
+        return redirect(route('staff.one_credit_courses.materials', $course->id) . '#structure')
+            ->with('success', "Step \"{$step->title}\" created in course structure.");
+    }
+
+    /**
+     * Update a One Credit Course step (title, linked divisions, linked assignments).
+     */
+    public function updateOneCreditStep(Request $request, $course_id, $step_id)
+    {
+        $user = Auth::user();
+        $course = $this->authorizeOneCreditCourseAccess($user, $course_id);
+        $step = OneCreditCourseStep::where('one_credit_course_id', $course->id)->findOrFail($step_id);
+
+        $validated = $request->validate([
+            'title' => 'required|string|max:150',
+            'description' => 'nullable|string|max:1000',
+            'material_ids' => 'nullable|array',
+            'material_ids.*' => 'integer',
+            'divisions' => 'nullable|array',
+            'divisions.*' => 'string|max:100',
+            'assignment_ids' => 'nullable|array',
+            'assignment_ids.*' => 'integer',
+        ], [
+            'title.required' => 'Please enter a step title.',
+        ]);
+
+        $step->update([
+            'title' => trim($validated['title']),
+            'description' => !empty($validated['description']) ? trim($validated['description']) : null,
+        ]);
+
+        $this->syncOneCreditStepItems(
+            $course,
+            $step,
+            $validated['material_ids'] ?? [],
+            $validated['divisions'] ?? [],
+            $validated['assignment_ids'] ?? [],
+            $user->id
+        );
+
+        return redirect(route('staff.one_credit_courses.materials', $course->id) . '#structure')
+            ->with('success', "Step \"{$step->title}\" structure updated.");
+    }
+
+    /**
+     * Delete a step from a One Credit Course structure (keeps all materials & assignments intact).
+     */
+    public function destroyOneCreditStep(Request $request, $course_id, $step_id)
+    {
+        $user = Auth::user();
+        $course = $this->authorizeOneCreditCourseAccess($user, $course_id);
+        $step = OneCreditCourseStep::where('one_credit_course_id', $course->id)->findOrFail($step_id);
+
+        CourseMaterial::where('one_credit_course_id', $course->id)
+            ->where('one_credit_step_id', $step->id)
+            ->update(['one_credit_step_id' => null]);
+
+        Assignment::where('one_credit_course_id', $course->id)
+            ->where('one_credit_step_id', $step->id)
+            ->update(['one_credit_step_id' => null]);
+
+        $stepTitle = $step->title;
+        $step->delete();
+
+        \App\Services\CacheService::invalidateOneCreditCourseMaterials($course->id);
+
+        $remaining = $course->steps()->get()->values();
+        foreach ($remaining as $idx => $rem) {
+            if ((int) $rem->step_order !== ($idx + 1)) {
+                $rem->update(['step_order' => $idx + 1]);
+            }
+        }
+
+        return redirect(route('staff.one_credit_courses.materials', $course->id) . '#structure')
+            ->with('success', "Step \"{$stepTitle}\" removed from course structure.");
+    }
+
+    /**
+     * Sync individual materials, optional divisions, and assignments assigned to a One Credit Course step cleanly.
+     */
+    private function syncOneCreditStepItems(OneCreditCourse $course, OneCreditCourseStep $step, array $materialIds, array $divisionNames, array $assignmentIds, int $staffId): void
+    {
+        $validMaterialIds = CourseMaterial::where('one_credit_course_id', $course->id)
+            ->whereIn('id', array_map('intval', $materialIds))
+            ->pluck('id')
+            ->all();
+
+        CourseMaterial::where('one_credit_course_id', $course->id)
+            ->where('one_credit_step_id', $step->id)
+            ->when(!empty($validMaterialIds), fn($q) => $q->whereNotIn('id', $validMaterialIds))
+            ->update(['one_credit_step_id' => null]);
+
+        if (!empty($validMaterialIds)) {
+            CourseMaterial::where('one_credit_course_id', $course->id)
+                ->whereIn('id', $validMaterialIds)
+                ->update(['one_credit_step_id' => $step->id]);
+        }
+
+        $normalizedDivisions = [];
+        foreach ($divisionNames as $rawDiv) {
+            $resolved = $this->ensureCourseDivisionExists($course, true, $rawDiv, $staffId);
+            if ($resolved && !in_array($resolved, $normalizedDivisions, true)) {
+                $normalizedDivisions[] = $resolved;
+            }
+        }
+
+        OneCreditCourseStepDivision::where('step_id', $step->id)->delete();
+
+        if (!empty($normalizedDivisions)) {
+            // Move selected divisions cleanly from any previous step in the same course
+            OneCreditCourseStepDivision::where('one_credit_course_id', $course->id)
+                ->whereIn('division_name', $normalizedDivisions)
+                ->delete();
+
+            foreach ($normalizedDivisions as $divName) {
+                OneCreditCourseStepDivision::create([
+                    'step_id' => $step->id,
+                    'one_credit_course_id' => $course->id,
+                    'division_name' => $divName,
+                ]);
+            }
+        }
+
+        $validAssignIds = Assignment::where('one_credit_course_id', $course->id)
+            ->whereIn('id', array_map('intval', $assignmentIds))
+            ->pluck('id')
+            ->all();
+
+        Assignment::where('one_credit_course_id', $course->id)
+            ->where('one_credit_step_id', $step->id)
+            ->when(!empty($validAssignIds), fn($q) => $q->whereNotIn('id', $validAssignIds))
+            ->update(['one_credit_step_id' => null]);
+
+        if (!empty($validAssignIds)) {
+            Assignment::where('one_credit_course_id', $course->id)
+                ->whereIn('id', $validAssignIds)
+                ->update(['one_credit_step_id' => $step->id]);
+        }
+
+        \App\Services\CacheService::invalidateOneCreditCourseMaterials($course->id);
+    }
+
+    private function handleCreateDivisionRequest(Request $request, $course, $user, bool $isOneCredit)
+    {
+        $validated = $request->validate([
+            'name' => 'required|string|max:100',
+        ], [
+            'name.required' => 'Please enter a division name.',
+            'name.max' => 'Division name must not exceed 100 characters.',
+        ]);
+
+        $rawName = trim($validated['name']);
+        if ($rawName === '__create_new__') {
+            return $request->expectsJson()
+                ? response()->json(['message' => 'Please enter a valid division name.'], 422)
+                : back()->withErrors(['name' => 'Please enter a valid division name.']);
+        }
+
+        $resolved = CourseMaterial::resolveDivisionName($rawName);
+        if (!$resolved) {
+            return $request->expectsJson()
+                ? response()->json(['message' => 'Please enter a valid division name.'], 422)
+                : back()->withErrors(['name' => 'Please enter a valid division name.']);
+        }
+
+        $isPredefined = false;
+        foreach (CourseMaterial::DIVISIONS as $predefined) {
+            if (strcasecmp($predefined, $resolved) === 0) {
+                $isPredefined = true;
+                break;
+            }
+        }
+
+        $storedName = $this->ensureCourseDivisionExists($course, $isOneCredit, $resolved, $user->id);
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'success' => true,
+                'name' => $storedName,
+                'is_predefined' => $isPredefined,
+                'message' => $isPredefined
+                    ? "Division \"{$storedName}\" is already available in predefined divisions and has been selected."
+                    : "Custom division \"{$storedName}\" created successfully.",
+            ]);
+        }
+
+        return back()->with('success', "Division \"{$storedName}\" created successfully.");
+    }
+
+    private function ensureCourseDivisionExists($course, bool $isOneCredit, ?string $divisionName, int $staffId): ?string
+    {
+        $resolved = CourseMaterial::resolveDivisionName($divisionName);
+        if (!$resolved || $resolved === '__create_new__') {
+            return null;
+        }
+
+        foreach (CourseMaterial::DIVISIONS as $predefined) {
+            if (strcasecmp(trim($predefined), $resolved) === 0) {
+                return $predefined;
+            }
+        }
+
+        if (!$course) {
+            return $resolved;
+        }
+
+        $query = CourseDivision::query();
+        if ($isOneCredit) {
+            $query->where('one_credit_course_id', $course->id);
+        } else {
+            $query->where('course_id', $course->id);
+        }
+
+        $existing = $query->whereRaw('LOWER(name) = ?', [mb_strtolower($resolved)])->first();
+        if ($existing) {
+            return $existing->name;
+        }
+
+        $created = CourseDivision::create([
+            'course_id' => $isOneCredit ? null : $course->id,
+            'one_credit_course_id' => $isOneCredit ? $course->id : null,
+            'staff_id' => $staffId,
+            'name' => $resolved,
+        ]);
+
+        return $created->name;
     }
 
     private function saveMaterialRecord(Request $request, $course, $user, bool $isOneCredit)
@@ -379,12 +745,30 @@ class CourseMaterialController extends Controller
         }
 
         $rules['division'] = 'nullable|string|max:100';
+        $rules['custom_division'] = 'nullable|string|max:100';
+        $rules['one_credit_step_id'] = 'nullable|integer';
 
         $request->validate($rules, $messages);
+
+        $rawDivisionInput = $request->input('division');
+        if ($rawDivisionInput === '__create_new__') {
+            $rawDivisionInput = $request->input('custom_division');
+        } elseif (!$request->filled('division') && $request->filled('custom_division')) {
+            $rawDivisionInput = $request->input('custom_division');
+        }
+        $resolvedDivision = $this->ensureCourseDivisionExists($course, $isOneCredit, $rawDivisionInput, $user->id);
 
         $material = new CourseMaterial();
         if ($isOneCredit) {
             $material->one_credit_course_id = $course->id;
+            if ($request->filled('one_credit_step_id')) {
+                $stepOk = OneCreditCourseStep::where('one_credit_course_id', $course->id)
+                    ->where('id', (int) $request->input('one_credit_step_id'))
+                    ->exists();
+                if ($stepOk) {
+                    $material->one_credit_step_id = (int) $request->input('one_credit_step_id');
+                }
+            }
         } else {
             $material->course_id = $course->id;
         }
@@ -392,7 +776,7 @@ class CourseMaterialController extends Controller
         $material->title = $request->title;
         $material->type = $request->type;
         $material->platform = $request->platform ?: 'file';
-        $material->division = $request->filled('division') ? trim($request->division) : null;
+        $material->division = $resolvedDivision;
 
         if ($request->type === 'link') {
             $material->url_or_path = $request->url;
@@ -488,6 +872,10 @@ class CourseMaterialController extends Controller
         $material->save();
         if ($isOneCredit) {
             \App\Services\CacheService::invalidateOneCreditCourseMaterials($course->id);
+            if ($request->input('return_tab') === 'structure') {
+                return redirect(route('staff.one_credit_courses.materials', $course->id) . '#structure')
+                    ->with('success', 'Course material "' . $material->title . '" uploaded successfully!');
+            }
         } else {
             \App\Services\CacheService::invalidateCourseMaterials($course->id);
         }
@@ -523,14 +911,32 @@ class CourseMaterialController extends Controller
         $request->validate([
             'title' => 'required|string|max:255',
             'division' => 'required|string|max:100',
+            'custom_division' => 'nullable|string|max:100',
             'platform' => 'nullable|string|max:100',
+            'one_credit_step_id' => 'nullable|integer',
         ], [
             'title.required' => 'Please provide a title for the material.',
             'division.required' => 'Please select a division/section to allocate this material to.',
         ]);
 
+        $rawDivisionInput = $request->input('division') === '__create_new__'
+            ? $request->input('custom_division')
+            : $request->input('division');
+        $resolvedDivision = $this->ensureCourseDivisionExists($course, $isOneCredit, $rawDivisionInput, $user->id);
+        if (!$resolvedDivision) {
+            return back()->withInput()->withErrors(['division' => 'Please enter a valid division name.']);
+        }
+
         $material->title = $request->title;
-        $material->division = trim($request->division);
+        $material->division = $resolvedDivision;
+        if ($isOneCredit && $course && $request->has('one_credit_step_id')) {
+            $reqStepId = $request->filled('one_credit_step_id') ? (int) $request->input('one_credit_step_id') : null;
+            if ($reqStepId && OneCreditCourseStep::where('one_credit_course_id', $course->id)->where('id', $reqStepId)->exists()) {
+                $material->one_credit_step_id = $reqStepId;
+            } elseif ($reqStepId === null) {
+                $material->one_credit_step_id = null;
+            }
+        }
         if ($request->filled('platform')) {
             $material->platform = trim($request->platform);
         }
@@ -637,12 +1043,24 @@ class CourseMaterialController extends Controller
         return back()->with('success', 'Material deleted successfully.');
     }
 
+    private function enforceStudentMaterialStepAccess(CourseMaterial $material, $user): void
+    {
+        if ($user && $user->role === 'stu' && !empty($material->one_credit_course_id)) {
+            $lockInfo = \App\Services\OneCreditCourseProgressService::getMaterialLockInfo($material, $user);
+            if ($lockInfo !== null) {
+                $blockingTitle = $lockInfo['blocking_assignment']?->title ?? 'the previous step assessment';
+                abort(403, "This material is locked. Complete \"{$blockingTitle}\" first to unlock this step.");
+            }
+        }
+    }
+
     public function viewFile(CourseMaterial $material)
     {
         $user = Auth::user();
         if (!$user) {
             return redirect()->route('login');
         }
+        $this->enforceStudentMaterialStepAccess($material, $user);
 
         if ($material->type === 'link') {
             return redirect()->away($material->url_or_path);
@@ -683,6 +1101,7 @@ class CourseMaterialController extends Controller
         if (!$user) {
             return redirect()->route('login');
         }
+        $this->enforceStudentMaterialStepAccess($material, $user);
 
         if ($material->type === 'link') {
             return redirect()->away($material->url_or_path);
@@ -721,6 +1140,7 @@ class CourseMaterialController extends Controller
         if (!$user) {
             return redirect()->route('login');
         }
+        $this->enforceStudentMaterialStepAccess($material, $user);
 
         if ($material->type === 'link') {
             return redirect()->away($material->url_or_path);

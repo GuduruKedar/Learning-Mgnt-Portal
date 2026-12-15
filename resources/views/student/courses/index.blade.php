@@ -77,7 +77,7 @@
                                     : route('student.courses.materials', $course->id);
                                 $assignmentsFilter = $isOccCourse ? ('occ-' . $course->id) : $course->id;
                             @endphp
-                            <div class="bg-white rounded-2xl border border-gray-200/80 hover:border-indigo-300 shadow-sm hover:shadow-md transition-all duration-200 overflow-hidden flex flex-col justify-between">
+                            <div class="bg-white rounded-2xl border border-gray-200/80 hover:border-indigo-300 shadow-sm hover:shadow-md transition-all duration-200 overflow-hidden flex flex-col justify-between {{ $isOccCourse ? 'cursor-pointer group' : '' }}" @if($isOccCourse) onclick="window.location.href='{{ $materialsUrl }}'" @endif>
                                 <div>
                                     <!-- Top Accent Line -->
                                     <div class="h-1.5 {{ $course->department_id === 'dep_cs' ? 'bg-gradient-to-r from-blue-500 to-indigo-600' : 'bg-gradient-to-r from-indigo-500 to-purple-600' }}"></div>
@@ -102,7 +102,7 @@
                                         </div>
 
                                         <!-- Course Title & Code -->
-                                        <h3 class="text-base font-bold text-gray-900 leading-snug mb-1.5 hover:text-indigo-600 transition-colors">
+                                        <h3 class="text-base font-bold text-gray-900 leading-snug mb-1.5 group-hover:text-indigo-600 hover:text-indigo-600 transition-colors">
                                             {{ $course->name }}
                                         </h3>
                                         <div class="inline-block px-2.5 py-0.5 rounded bg-gray-100 text-gray-700 text-xs font-mono font-semibold mb-4">
@@ -112,17 +112,26 @@
                                 </div>
 
                                 <!-- Action Buttons -->
-                                <div class="px-6 pb-6 pt-2">
-                                    <div class="grid grid-cols-2 gap-3 pt-4 border-t border-gray-100">
-                                        <a href="{{ $materialsUrl }}" class="inline-flex items-center justify-center py-2 px-3 bg-gray-50 hover:bg-gray-100 text-xs font-bold text-gray-700 rounded-xl border border-gray-200 transition-colors shadow-sm">
-                                            <svg class="w-4 h-4 mr-1.5 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"></path></svg>
-                                            Materials
-                                        </a>
-                                        <a href="{{ route('student.assignments.index', ['course_id' => $assignmentsFilter]) }}" class="inline-flex items-center justify-center py-2 px-3 bg-indigo-50 hover:bg-indigo-100 text-xs font-bold text-indigo-700 rounded-xl border border-indigo-200 transition-colors shadow-sm">
-                                            <svg class="w-4 h-4 mr-1.5 text-indigo-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"></path></svg>
-                                            Assignments
-                                        </a>
-                                    </div>
+                                <div class="px-6 pb-6 pt-2" @if($isOccCourse) onclick="event.stopPropagation();" @endif>
+                                    @if($isOccCourse)
+                                        <div class="pt-4 border-t border-gray-100">
+                                            <a href="{{ $materialsUrl }}" class="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 bg-indigo-50 hover:bg-indigo-600 text-xs font-bold text-indigo-700 hover:text-white rounded-xl border border-indigo-200 transition-all shadow-sm">
+                                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h7"></path></svg>
+                                                <span>Open Learning Steps &rarr;</span>
+                                            </a>
+                                        </div>
+                                    @else
+                                        <div class="grid grid-cols-2 gap-3 pt-4 border-t border-gray-100">
+                                            <a href="{{ $materialsUrl }}" class="inline-flex items-center justify-center py-2 px-3 bg-gray-50 hover:bg-gray-100 text-xs font-bold text-gray-700 rounded-xl border border-gray-200 transition-colors shadow-sm">
+                                                <svg class="w-4 h-4 mr-1.5 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"></path></svg>
+                                                Materials
+                                            </a>
+                                            <a href="{{ route('student.assignments.index', ['course_id' => $assignmentsFilter]) }}" class="inline-flex items-center justify-center py-2 px-3 bg-indigo-50 hover:bg-indigo-100 text-xs font-bold text-indigo-700 rounded-xl border border-indigo-200 transition-colors shadow-sm">
+                                                <svg class="w-4 h-4 mr-1.5 text-indigo-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"></path></svg>
+                                                Assignments
+                                            </a>
+                                        </div>
+                                    @endif
                                 </div>
                             </div>
                         @endforeach

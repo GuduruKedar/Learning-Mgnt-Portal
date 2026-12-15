@@ -12,8 +12,10 @@ use App\Models\AssignmentSubmission;
 use App\Models\Course;
 use App\Models\Department;
 use App\Models\OneCreditCourse;
+use App\Models\OneCreditCourseStep;
 use App\Models\Program;
 use App\Models\User;
+use App\Services\CacheService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
@@ -116,8 +118,9 @@ class StaffAssignmentController extends Controller
         }
 
         $programs = $this->getStaffEligiblePrograms($user, $assignedCourses);
+        $occStepsByCourse = $this->buildOccStepsMap($assignedCourses);
 
-        return view('staff.assignments.create', compact('assignedCourses', 'selectedCourseId', 'programs'));
+        return view('staff.assignments.create', compact('assignedCourses', 'selectedCourseId', 'programs', 'occStepsByCourse'));
     }
 
     public function downloadStudentTemplate()
@@ -650,6 +653,7 @@ class StaffAssignmentController extends Controller
             'due_date' => 'required|date',
             'status' => 'required|in:published,draft,closed',
             'type' => 'nullable|in:public,private',
+            'one_credit_step_id' => 'nullable|integer',
             'questions' => 'nullable|array',
             'questions.*.type' => 'nullable|in:mcq,code',
             'questions.*.question_text' => 'required_with:questions|string',
@@ -682,9 +686,15 @@ class StaffAssignmentController extends Controller
             }
         }
 
+        $resolvedStepId = $this->resolveValidOneCreditStepId(
+            $targetCourse['one_credit_course_id'],
+            $request->input('one_credit_step_id')
+        );
+
         $assignment = Assignment::create([
             'course_id' => $targetCourse['course_id'],
             'one_credit_course_id' => $targetCourse['one_credit_course_id'],
+            'one_credit_step_id' => $resolvedStepId,
             'staff_id' => $user->id,
             'title' => $request->title,
             'description' => $request->description ?: 'Multiple Choice Questions (MCQ) Assignment.',
@@ -693,6 +703,10 @@ class StaffAssignmentController extends Controller
             'status' => $request->status,
             'type' => $type,
         ]);
+
+        if (!empty($targetCourse['one_credit_course_id'])) {
+            CacheService::invalidateOneCreditCourseMaterials($targetCourse['one_credit_course_id']);
+        }
 
         if ($type === 'private' && !empty($privateStudentIds)) {
             $assignment->assignedStudents()->sync($privateStudentIds);
@@ -786,6 +800,10 @@ class StaffAssignmentController extends Controller
             }
 
             $parsedDueDate = $formDueDate ? \Carbon\Carbon::parse($formDueDate) : now()->addDays(7);
+            $resolvedStepId = $this->resolveValidOneCreditStepId(
+                $targetCourse['one_credit_course_id'],
+                $request->input('one_credit_step_id')
+            );
 
             // Create or get the target assignment
             $targetAssignment = Assignment::firstOrCreate(
@@ -796,6 +814,7 @@ class StaffAssignmentController extends Controller
                     'staff_id' => $user->id,
                 ],
                 [
+                    'one_credit_step_id' => $resolvedStepId,
                     'description' => $formDescription ?: 'Multiple Choice Questions (MCQ) Assignment.',
                     'max_marks' => 0,
                     'due_date' => $parsedDueDate,
@@ -803,6 +822,14 @@ class StaffAssignmentController extends Controller
                     'type' => $type,
                 ]
             );
+
+            if ($resolvedStepId !== null && (int) $targetAssignment->one_credit_step_id !== $resolvedStepId) {
+                $targetAssignment->update(['one_credit_step_id' => $resolvedStepId]);
+            }
+
+            if (!empty($targetCourse['one_credit_course_id'])) {
+                CacheService::invalidateOneCreditCourseMaterials($targetCourse['one_credit_course_id']);
+            }
 
             if ($type === 'private' && !empty($privateStudentIds)) {
                 $targetAssignment->update(['type' => 'private']);
@@ -1283,7 +1310,7 @@ class StaffAssignmentController extends Controller
         $assignedCourses = $this->getStaffEligibleCourses($user);
         if ($assignment->oneCreditCourse) {
             if (!$assignedCourses->contains('select_value', 'occ-' . $assignment->one_credit_course_id)) {
-                $occ = $assignment->oneCreditCourse;
+                $occ = $assignment->oneCreditCourse->load('steps');
                 $occ->select_value = 'occ-' . $occ->id;
                 $occ->is_one_credit = true;
                 $occ->regulation = null;
@@ -1299,10 +1326,11 @@ class StaffAssignmentController extends Controller
             ? 'occ-' . $assignment->one_credit_course_id
             : (string) $assignment->course_id;
         $programs = $this->getStaffEligiblePrograms($user, $assignedCourses);
+        $occStepsByCourse = $this->buildOccStepsMap($assignedCourses);
         $assignedStudents = $assignment->assignedStudents()->with('profile.program')->get();
         $assignedStudentIds = $assignedStudents->pluck('id')->toArray();
 
-        return view('staff.assignments.edit', compact('assignment', 'assignedCourses', 'selectedCourseValue', 'programs', 'assignedStudents', 'assignedStudentIds'));
+        return view('staff.assignments.edit', compact('assignment', 'assignedCourses', 'selectedCourseValue', 'programs', 'assignedStudents', 'assignedStudentIds', 'occStepsByCourse'));
     }
 
     public function update(Request $request, Assignment $assignment)
@@ -1322,6 +1350,7 @@ class StaffAssignmentController extends Controller
             'due_date' => 'required|date',
             'status' => 'required|in:published,draft,closed',
             'type' => 'nullable|in:public,private',
+            'one_credit_step_id' => 'nullable|integer',
         ]);
 
         $targetCourse = $this->resolveCourseSelection((string) $request->course_id);
@@ -1342,15 +1371,30 @@ class StaffAssignmentController extends Controller
             }
         }
 
+        $prevOccId = $assignment->one_credit_course_id;
+        $resolvedStepId = $targetCourse['one_credit_course_id']
+            ? ($request->has('one_credit_step_id')
+                ? $this->resolveValidOneCreditStepId($targetCourse['one_credit_course_id'], $request->input('one_credit_step_id'))
+                : $assignment->one_credit_step_id)
+            : null;
+
         $assignment->update([
             'course_id' => $targetCourse['course_id'],
             'one_credit_course_id' => $targetCourse['one_credit_course_id'],
+            'one_credit_step_id' => $resolvedStepId,
             'title' => $request->title,
             'description' => $request->description,
             'due_date' => $request->due_date,
             'status' => $request->status,
             'type' => $type,
         ]);
+
+        if ($prevOccId) {
+            CacheService::invalidateOneCreditCourseMaterials($prevOccId);
+        }
+        if (!empty($targetCourse['one_credit_course_id']) && (int) $targetCourse['one_credit_course_id'] !== (int) $prevOccId) {
+            CacheService::invalidateOneCreditCourseMaterials($targetCourse['one_credit_course_id']);
+        }
 
         if ($type === 'private') {
             if (!empty($privateStudentIds)) {
@@ -1565,7 +1609,7 @@ class StaffAssignmentController extends Controller
             return $course;
         });
 
-        $occQuery = OneCreditCourse::where('status', 'active')->with(['department'])->orderBy('code');
+        $occQuery = OneCreditCourse::where('status', 'active')->with(['department', 'steps'])->orderBy('code');
         if (!$isSuperAdmin) {
             if ($isAdmin) {
                 $deptCode = $user->profile?->departments_id;
@@ -1620,5 +1664,43 @@ class StaffAssignmentController extends Controller
         }
 
         return Program::orderBy('name')->get();
+    }
+
+    /**
+     * Build a lookup map of One Credit Course steps keyed by `occ-{id}` for assignment forms.
+     */
+    protected function buildOccStepsMap($assignedCourses): array
+    {
+        $map = [];
+        foreach ($assignedCourses as $course) {
+            if (!empty($course->is_one_credit)) {
+                $key = $course->select_value ?? ('occ-' . $course->id);
+                $steps = $course->steps ? $course->steps->sortBy('step_order')->values() : collect();
+                $map[$key] = $steps->map(function ($step, $idx) {
+                    return [
+                        'id' => (int) $step->id,
+                        'step_number' => $idx + 1,
+                        'title' => $step->title,
+                    ];
+                })->values()->all();
+            }
+        }
+        return $map;
+    }
+
+    /**
+     * Validate and resolve an optional One Credit Course step ID for assignment placement.
+     */
+    protected function resolveValidOneCreditStepId(?int $oneCreditCourseId, $rawStepId): ?int
+    {
+        if (empty($oneCreditCourseId) || empty($rawStepId)) {
+            return null;
+        }
+        $stepId = (int) $rawStepId;
+        $exists = OneCreditCourseStep::where('one_credit_course_id', $oneCreditCourseId)
+            ->where('id', $stepId)
+            ->exists();
+
+        return $exists ? $stepId : null;
     }
 }

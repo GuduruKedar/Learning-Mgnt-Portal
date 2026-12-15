@@ -31,6 +31,11 @@ class Course extends Model
         return $this->hasMany(CourseMaterial::class);
     }
 
+    public function divisions()
+    {
+        return $this->hasMany(CourseDivision::class)->orderBy('name');
+    }
+
     public function enrollments()
     {
         return $this->belongsToMany(User::class, 'enrollments', 'course_id', 'user_id');

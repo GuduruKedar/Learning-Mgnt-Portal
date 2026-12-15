@@ -92,11 +92,11 @@
                                 <h4 class="text-sm font-medium text-gray-700 mb-3">Regulation</h4>
                                 <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
                                     @foreach($regulations as $reg)
-                                        <label class="cursor-pointer transition-all duration-300">
+                                        <label class="block min-w-0 h-full cursor-pointer transition-all duration-300">
                                             <input type="radio" name="regulation_id" value="{{ $reg->id }}" class="peer hidden regulation-radio">
-                                            <div class="px-4 py-3 border border-gray-200 rounded-xl text-center text-sm font-medium text-gray-600 peer-checked:bg-indigo-600 peer-checked:text-white peer-checked:border-indigo-600 hover:border-indigo-300 transition-all shadow-sm flex items-center justify-center gap-2">
-                                                <span>{{ $reg->display_name }}</span>
-                                                <svg class="w-4 h-4 hidden peer-checked:block opacity-70" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+                                            <div class="h-full w-full min-w-0 px-4 py-3 border border-gray-200 rounded-xl text-center text-sm font-medium text-gray-600 peer-checked:bg-indigo-600 peer-checked:text-white peer-checked:border-indigo-600 hover:border-indigo-300 transition-all shadow-sm flex items-center justify-center gap-2">
+                                                <span class="min-w-0 max-w-full leading-snug" style="overflow-wrap: anywhere; word-break: break-word;">{{ $reg->display_name }}</span>
+                                                <svg class="w-4 h-4 shrink-0 hidden peer-checked:block opacity-70" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
                                             </div>
                                         </label>
                                     @endforeach

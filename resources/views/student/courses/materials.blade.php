@@ -40,10 +40,12 @@
                             <span>Dashboard</span>
                         </a>
                     </nav>
+                    @if(empty($isOneCreditCourse) || empty($hasCourseStructure))
                     <a href="{{ $courseAssignmentsUrl }}" class="inline-flex items-center gap-1.5 text-xs font-bold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 px-3.5 py-1.5 rounded-lg shadow-2xs transition-all">
                         <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"></path></svg>
                         <span>View Assignments</span>
                     </a>
+                    @endif
                 </div>
 
                 <!-- Page Header -->
@@ -61,140 +63,7 @@
                 </div>
 
                 @php
-                    $subfolderCategories = [
-                        'Course objective and outcomes' => [
-                            'name' => 'Course Objectives & Outcomes (CO / PO)',
-                            'badge' => 'Course Objectives',
-                            'short_name' => 'Course Objectives & Outcomes',
-                            'description' => 'Course educational goals, course outcomes (COs), program outcomes (POs), and learning taxonomies',
-                            'color' => 'purple',
-                            'border_accent' => 'border-purple-200/90',
-                            'header_gradient' => 'from-purple-50/90 via-purple-50/40 to-white',
-                            'icon_bg' => 'bg-purple-100 text-purple-700 border border-purple-200',
-                            'badge_class' => 'bg-purple-100 text-purple-800 border-purple-200',
-                            'icon' => '🎯',
-                        ],
-                        'Syllabus document' => [
-                            'name' => 'Syllabus Document',
-                            'badge' => 'Syllabus',
-                            'short_name' => 'Syllabus Document',
-                            'description' => 'Official curriculum breakdown, lecture schedule, evaluation schemes, and textbook references',
-                            'color' => 'blue',
-                            'border_accent' => 'border-blue-200/90',
-                            'header_gradient' => 'from-blue-50/90 via-blue-50/40 to-white',
-                            'icon_bg' => 'bg-blue-100 text-blue-700 border border-blue-200',
-                            'badge_class' => 'bg-blue-100 text-blue-800 border-blue-200',
-                            'icon' => '📜',
-                        ],
-                        'PPTs' => [
-                            'name' => 'PowerPoint Presentations (PPTs)',
-                            'badge' => 'PPTs / Slides',
-                            'short_name' => 'PPTs',
-                            'description' => 'Lecture slide decks, interactive visual presentations, and module slides',
-                            'color' => 'amber',
-                            'border_accent' => 'border-amber-200/90',
-                            'header_gradient' => 'from-amber-50/90 via-amber-50/40 to-white',
-                            'icon_bg' => 'bg-amber-100 text-amber-700 border border-amber-200',
-                            'badge_class' => 'bg-amber-100 text-amber-800 border-amber-200',
-                            'icon' => '📊',
-                        ],
-                        'Lecture notes' => [
-                            'name' => 'Lecture Notes & Study Material',
-                            'badge' => 'Lecture Notes',
-                            'short_name' => 'Lecture notes',
-                            'description' => 'Comprehensive class reading notes, module summaries, and study handouts',
-                            'color' => 'emerald',
-                            'border_accent' => 'border-emerald-200/90',
-                            'header_gradient' => 'from-emerald-50/90 via-emerald-50/40 to-white',
-                            'icon_bg' => 'bg-emerald-100 text-emerald-700 border border-emerald-200',
-                            'badge_class' => 'bg-emerald-100 text-emerald-800 border-emerald-200',
-                            'icon' => '📝',
-                        ],
-                        'Lab manual' => [
-                            'name' => 'Lab Manual & Practical Guides',
-                            'badge' => 'Lab Manual',
-                            'short_name' => 'Lab manual',
-                            'description' => 'Laboratory instructions, experiment code, and viva reference sheets',
-                            'color' => 'teal',
-                            'border_accent' => 'border-teal-200/90',
-                            'header_gradient' => 'from-teal-50/90 via-teal-50/40 to-white',
-                            'icon_bg' => 'bg-teal-100 text-teal-700 border border-teal-200',
-                            'badge_class' => 'bg-teal-100 text-teal-800 border-teal-200',
-                            'icon' => '🧪',
-                        ],
-                        'Assigment Questions' => [
-                            'name' => 'Assignment Questions',
-                            'badge' => 'Assignment Questions',
-                            'short_name' => 'Assigment Questions',
-                            'description' => 'Unit homework tasks, practice problems, and continuous evaluation assignments',
-                            'color' => 'indigo',
-                            'border_accent' => 'border-indigo-200/90',
-                            'header_gradient' => 'from-indigo-50/90 via-indigo-50/40 to-white',
-                            'icon_bg' => 'bg-indigo-100 text-indigo-700 border border-indigo-200',
-                            'badge_class' => 'bg-indigo-100 text-indigo-800 border-indigo-200',
-                            'icon' => '📋',
-                        ],
-                        'Question Bank' => [
-                            'name' => 'Question Bank & Solved Problems',
-                            'badge' => 'Question Bank',
-                            'short_name' => 'Question Bank',
-                            'description' => 'Unit-wise question pools, model answers, 2-mark & 16-mark compilations',
-                            'color' => 'violet',
-                            'border_accent' => 'border-violet-200/90',
-                            'header_gradient' => 'from-violet-50/90 via-violet-50/40 to-white',
-                            'icon_bg' => 'bg-violet-100 text-violet-700 border border-violet-200',
-                            'badge_class' => 'bg-violet-100 text-violet-800 border-violet-200',
-                            'icon' => '🗂️',
-                        ],
-                        'Gate Questions' => [
-                            'name' => 'GATE Questions & Competitive Prep',
-                            'badge' => 'GATE Questions',
-                            'short_name' => 'Gate Questions',
-                            'description' => 'GATE previous year questions, solutions, and competitive mock drills',
-                            'color' => 'orange',
-                            'border_accent' => 'border-orange-200/90',
-                            'header_gradient' => 'from-orange-50/90 via-orange-50/40 to-white',
-                            'icon_bg' => 'bg-orange-100 text-orange-700 border border-orange-200',
-                            'badge_class' => 'bg-orange-100 text-orange-800 border-orange-200',
-                            'icon' => '🎓',
-                        ],
-                        'Previous Question Papers' => [
-                            'name' => 'Previous Question Papers (QP)',
-                            'badge' => 'Previous Question Papers',
-                            'short_name' => 'Previous Question Papers',
-                            'description' => 'University semester end examination papers, mid-term tests, and archival papers',
-                            'color' => 'cyan',
-                            'border_accent' => 'border-cyan-200/90',
-                            'header_gradient' => 'from-cyan-50/90 via-cyan-50/40 to-white',
-                            'icon_bg' => 'bg-cyan-100 text-cyan-700 border border-cyan-200',
-                            'badge_class' => 'bg-cyan-100 text-cyan-800 border-cyan-200',
-                            'icon' => '📑',
-                        ],
-                        'Videos' => [
-                            'name' => 'Recorded Lectures & Videos',
-                            'badge' => 'Videos',
-                            'short_name' => 'Videos',
-                            'description' => 'Video recordings, YouTube playlist links, webinar clips, and visual demonstrations',
-                            'color' => 'red',
-                            'border_accent' => 'border-red-200/90',
-                            'header_gradient' => 'from-red-50/90 via-red-50/40 to-white',
-                            'icon_bg' => 'bg-red-100 text-red-700 border border-red-200',
-                            'badge_class' => 'bg-red-100 text-red-800 border-red-200',
-                            'icon' => '🎥',
-                        ],
-                        'Additional material' => [
-                            'name' => 'Additional Material & References',
-                            'badge' => 'Additional Material',
-                            'short_name' => 'Additional material',
-                            'description' => 'Supplementary reference documents, spreadsheets, external web links, and extra materials',
-                            'color' => 'slate',
-                            'border_accent' => 'border-slate-200/90',
-                            'header_gradient' => 'from-slate-50/90 via-slate-50/40 to-white',
-                            'icon_bg' => 'bg-slate-100 text-slate-700 border border-slate-200',
-                            'badge_class' => 'bg-slate-100 text-slate-800 border-slate-200',
-                            'icon' => '📁',
-                        ],
-                    ];
+                    $subfolderCategories = \App\Models\CourseMaterial::buildDivisionCategories($materials, $customDivisions ?? collect());
 
                     $groupedMaterials = [];
                     foreach ($subfolderCategories as $k => $c) {
@@ -211,7 +80,248 @@
                     $totalMaterialsCount = $materials->count();
                 @endphp
 
-                <!-- Materials Directory (Full Width & Professional - Exactly Matching Faculty UI) -->
+                @if(!empty($hasCourseStructure) && isset($courseStepsProgress))
+                    @php
+                        $totalStepsCount = $courseStepsProgress->count();
+                        $completedStepsCount = $courseStepsProgress->where('is_completed', true)->count();
+                        $progressPct = $totalStepsCount > 0 ? (int) round(($completedStepsCount / $totalStepsCount) * 100) : 0;
+                        $firstActiveStepNum = optional($courseStepsProgress->first(fn($si) => !$si['is_locked'] && !$si['is_completed']))['step_number'] ?? null;
+                    @endphp
+                    <!-- Step-Wise One Credit Course Learning Structure -->
+                    <div class="space-y-4" id="occStudentStepStructure">
+                        <div class="bg-white dark:bg-[#151B23] p-5 rounded-2xl border border-indigo-200/80 dark:border-indigo-900/50 shadow-2xs space-y-4">
+                            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                                <div>
+                                    <h3 class="text-base font-extrabold text-gray-900 dark:text-white">Step-by-Step Course Path</h3>
+                                    <p class="text-xs text-gray-500 dark:text-slate-400 mt-0.5">Click any step below to open its study materials and assessment. Complete each step's assessment to unlock the next step.</p>
+                                </div>
+                                <div class="flex items-center gap-2 shrink-0">
+                                    <span class="px-3 py-1 rounded-full text-xs font-extrabold bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/50">
+                                        {{ $completedStepsCount }} / {{ $totalStepsCount }} Completed
+                                    </span>
+                                    <span class="px-3 py-1 rounded-full text-xs font-extrabold bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800/60">
+                                        {{ $totalStepsCount }} {{ Str::plural('Step', $totalStepsCount) }}
+                                    </span>
+                                </div>
+                            </div>
+
+                            <!-- Visual Progress Bar -->
+                            <div class="w-full h-2 rounded-full bg-gray-100 dark:bg-[#1C2128] overflow-hidden">
+                                <div class="h-full bg-gradient-to-r from-indigo-600 to-emerald-500 rounded-full transition-all duration-300" style="width: {{ $progressPct }}%"></div>
+                            </div>
+
+                            <!-- Quick Clickable Step Navigator -->
+                            <div class="flex flex-wrap items-center gap-2 pt-1">
+                                @foreach($courseStepsProgress as $navItem)
+                                    @php
+                                        $navNum = $navItem['step_number'];
+                                        $navLocked = $navItem['is_locked'];
+                                        $navDone = $navItem['is_completed'];
+                                        $navRawTitle = trim($navItem['step']->title);
+                                        $navLabel = preg_match('/^step\s*' . $navNum . '(?:\b|:|\s|-|—)/i', $navRawTitle) ? $navRawTitle : ('Step ' . $navNum . ': ' . $navRawTitle);
+                                    @endphp
+                                    <button type="button"
+                                        onclick="toggleOccStudentStep({{ $navNum }}, true)"
+                                        id="occ-step-pill-{{ $navNum }}"
+                                        data-step-locked="{{ $navLocked ? '1' : '0' }}"
+                                        data-step-done="{{ $navDone ? '1' : '0' }}"
+                                        class="occ-step-pill inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold border transition-all cursor-pointer {{ $navLocked ? 'bg-amber-50/70 text-amber-800 border-amber-200 hover:bg-amber-100/80 dark:bg-amber-950/30 dark:text-amber-300 dark:border-amber-800/50' : ($navDone ? 'bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100 dark:bg-emerald-950/30 dark:text-emerald-300 dark:border-emerald-800/50' : 'bg-indigo-50 text-indigo-800 border-indigo-200 hover:bg-indigo-100 dark:bg-indigo-950/40 dark:text-indigo-300 dark:border-indigo-800/60') }}">
+                                        @if($navDone)
+                                            <span class="w-4 h-4 rounded-full bg-emerald-600 text-white text-[10px] flex items-center justify-center">&#10003;</span>
+                                        @elseif($navLocked)
+                                            <span class="text-[11px]">&#128274;</span>
+                                        @else
+                                            <span class="w-4 h-4 rounded-full bg-indigo-600 text-white text-[10px] font-extrabold flex items-center justify-center">{{ $navNum }}</span>
+                                        @endif
+                                        <span>{{ $navLabel }}</span>
+                                    </button>
+                                @endforeach
+                            </div>
+                        </div>
+
+                        <div class="space-y-3">
+                        @foreach($courseStepsProgress as $stepItem)
+                            @php
+                                $sModel = $stepItem['step'];
+                                $sNum = $stepItem['step_number'];
+                                $sLocked = $stepItem['is_locked'];
+                                $sDone = $stepItem['is_completed'];
+                                $sIsCurrent = ($firstActiveStepNum === $sNum);
+                                $sRawTitle = trim($sModel->title);
+                                $sDisplayTitle = preg_match('/^step\s*' . $sNum . '(?:\b|:|\s|-|—)/i', $sRawTitle) ? $sRawTitle : ('Step ' . $sNum . ': ' . $sRawTitle);
+                                $matCount = $stepItem['materials']->count();
+                                $assignCount = $stepItem['assignments']->count();
+                            @endphp
+                            <div id="occ-step-card-{{ $sNum }}"
+                                class="occ-step-card bg-white dark:bg-[#151B23] rounded-2xl border transition-all duration-200 {{ $sLocked ? 'border-amber-200 dark:border-amber-900/50 opacity-95' : ($sDone ? 'border-emerald-200 dark:border-emerald-900/50' : ($sIsCurrent ? 'border-indigo-300 dark:border-indigo-700 ring-1 ring-indigo-500/10' : 'border-indigo-200 dark:border-indigo-800/60')) }} shadow-2xs overflow-hidden"
+                                data-step-order="{{ $sNum }}">
+
+                                <!-- Clickable Step Accordion Header -->
+                                <button type="button"
+                                    onclick="toggleOccStudentStep({{ $sNum }})"
+                                    aria-expanded="false"
+                                    aria-controls="occ-step-body-{{ $sNum }}"
+                                    id="occ-step-header-{{ $sNum }}"
+                                    class="w-full text-left px-5 py-4 {{ $sLocked ? 'bg-amber-50/40 hover:bg-amber-50/80 dark:bg-amber-950/20' : ($sDone ? 'bg-emerald-50/40 hover:bg-emerald-50/80 dark:bg-emerald-950/20' : 'bg-indigo-50/40 hover:bg-indigo-50/80 dark:bg-indigo-950/20') }} flex flex-col sm:flex-row sm:items-center justify-between gap-3 cursor-pointer transition-colors">
+                                    <div class="flex items-center gap-3.5 min-w-0">
+                                        <div class="w-9 h-9 rounded-xl flex items-center justify-center text-sm font-black shrink-0 shadow-2xs {{ $sLocked ? 'bg-amber-500 text-white' : ($sDone ? 'bg-emerald-600 text-white' : 'bg-indigo-600 text-white') }}">
+                                            @if($sDone)
+                                                &#10003;
+                                            @elseif($sLocked)
+                                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"></path></svg>
+                                            @else
+                                                {{ $sNum }}
+                                            @endif
+                                        </div>
+                                        <div class="min-w-0">
+                                            <div class="flex items-center gap-2 flex-wrap">
+                                                <h4 class="text-sm sm:text-base font-extrabold text-gray-900 dark:text-white">{{ $sDisplayTitle }}</h4>
+                                                @if(!$sLocked)
+                                                    <span class="text-[11px] font-semibold text-gray-500 dark:text-slate-400">
+                                                        &bull; {{ $matCount }} {{ Str::plural('Material', $matCount) }}
+                                                        &bull; {{ $assignCount }} {{ Str::plural('Assessment', $assignCount) }}
+                                                    </span>
+                                                @endif
+                                            </div>
+                                            @if($sModel->description)
+                                                <p class="text-xs text-gray-500 dark:text-slate-400 mt-0.5 truncate">{{ $sModel->description }}</p>
+                                            @endif
+                                        </div>
+                                    </div>
+                                    <div class="flex items-center gap-2.5 shrink-0">
+                                        @if($sLocked)
+                                            <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-800 border border-amber-200">
+                                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"></path></svg>
+                                                Locked
+                                            </span>
+                                        @elseif($sDone)
+                                            <span class="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
+                                                &#10003; Completed
+                                            </span>
+                                        @else
+                                            <span class="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-bold bg-indigo-100 text-indigo-800 border border-indigo-200">
+                                                {{ $sIsCurrent ? 'Current Step • Click to Open' : 'Unlocked • Click to Open' }}
+                                            </span>
+                                        @endif
+                                        <span class="w-8 h-8 rounded-lg bg-white/90 dark:bg-[#1C2128] border border-gray-200 dark:border-[#273244] flex items-center justify-center text-gray-600 dark:text-slate-300 shadow-2xs">
+                                            <svg id="occ-step-chevron-{{ $sNum }}" class="w-4 h-4 transition-transform duration-200" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M19 9l-7 7-7-7"></path></svg>
+                                        </span>
+                                    </div>
+                                </button>
+
+                                <!-- Collapsible Step Content Body (hidden until student clicks Step) -->
+                                <div id="occ-step-body-{{ $sNum }}" class="occ-step-body hidden border-t border-gray-100 dark:border-[#273244]">
+                                @if($sLocked)
+                                    <div class="p-6 text-center bg-gray-50/60 dark:bg-[#0D1117]/40">
+                                        <div class="w-12 h-12 rounded-2xl bg-amber-50 dark:bg-amber-950/40 text-amber-600 border border-amber-200 flex items-center justify-center mx-auto mb-3">
+                                            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"></path></svg>
+                                        </div>
+                                        <p class="text-sm font-bold text-gray-800 dark:text-white">Step {{ $sNum }} is Locked</p>
+                                        <p class="text-xs text-gray-500 dark:text-slate-400 mt-1 max-w-lg mx-auto">
+                                            Complete
+                                            <strong>{{ $stepItem['blocking_assignment']?->title ?? 'the previous assessment' }}</strong>
+                                            @if($stepItem['blocking_step'])
+                                                in <strong>{{ $stepItem['blocking_step']->title }}</strong>
+                                            @endif
+                                            @php $lockedMatCount = $stepItem['materials']->count(); @endphp
+                                            to unlock this step's {{ $lockedMatCount > 0 ? $lockedMatCount . ' material(s)' : $stepItem['divisions']->count() . ' module(s)' }} and assessment(s).
+                                        </p>
+                                    </div>
+                                @else
+                                    <div class="p-5 space-y-5 bg-white dark:bg-[#151B23]">
+                                        <!-- Study Materials & Whole Divisions -->
+                                        @if($stepItem['materials']->isNotEmpty() || $stepItem['divisions']->isNotEmpty())
+                                            <div class="space-y-3">
+                                                <div class="flex flex-wrap items-center justify-between gap-2">
+                                                    <p class="text-xs font-extrabold uppercase tracking-wider text-gray-500 dark:text-slate-400">Study Materials ({{ $stepItem['materials']->count() }})</p>
+                                                    @if($stepItem['divisions']->isNotEmpty())
+                                                        <div class="flex flex-wrap gap-1.5">
+                                                            @foreach($stepItem['divisions'] as $divName)
+                                                                <span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-100 dark:border-indigo-800/40">📂 {{ $divName }}</span>
+                                                            @endforeach
+                                                        </div>
+                                                    @endif
+                                                </div>
+                                                @if($stepItem['materials']->isNotEmpty())
+                                                    <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                                                        @foreach($stepItem['materials'] as $mItem)
+                                                            <div class="p-3.5 rounded-xl bg-gray-50/80 dark:bg-[#1C2128] border border-gray-200/80 dark:border-[#273244] flex items-center justify-between gap-3">
+                                                                <div class="min-w-0">
+                                                                    <p class="text-xs font-bold text-gray-900 dark:text-white truncate">{{ $mItem->title }}</p>
+                                                                    <p class="text-[11px] text-gray-500 dark:text-slate-400 mt-0.5 truncate">
+                                                                        <span class="uppercase font-bold text-indigo-600 dark:text-indigo-400">{{ $mItem->platform ?: $mItem->type }}</span>
+                                                                        &bull; 📂 {{ $mItem->effective_division }}
+                                                                    </p>
+                                                                </div>
+                                                                <div class="flex items-center gap-1.5 shrink-0">
+                                                                    @if($mItem->type === 'link')
+                                                                        <a href="{{ $mItem->url_or_path }}" target="_blank" class="px-2.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-[11px]">Open</a>
+                                                                    @else
+                                                                        <a href="{{ route('materials.view', $mItem->id) }}" target="_blank" class="px-2.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-[11px]">View</a>
+                                                                        <a href="{{ route('materials.download', $mItem->id) }}" target="_blank" class="px-2.5 py-1.5 rounded-lg bg-gray-100 hover:bg-gray-200 dark:bg-[#273244] text-gray-700 dark:text-slate-200 font-bold text-[11px]">Download</a>
+                                                                    @endif
+                                                                </div>
+                                                            </div>
+                                                        @endforeach
+                                                    </div>
+                                                @else
+                                                    <p class="text-xs text-gray-400 italic p-3 rounded-xl bg-gray-50/80 dark:bg-[#1C2128] border border-gray-200/80 dark:border-[#273244]">No materials uploaded in this step yet.</p>
+                                                @endif
+                                            </div>
+                                        @endif
+
+                                        <!-- Assessments for this Step -->
+                                        @if($stepItem['assignments']->isNotEmpty())
+                                            <div class="space-y-2.5 pt-3 border-t border-gray-100 dark:border-[#273244]">
+                                                <p class="text-xs font-extrabold uppercase tracking-wider text-purple-700 dark:text-purple-300">Step Assessment</p>
+                                                <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                                                    @foreach($stepItem['assignments'] as $sAssign)
+                                                        @php $sub = $submissionsByAssignment->get($sAssign->id); @endphp
+                                                        <div class="p-4 rounded-xl bg-purple-50/50 dark:bg-purple-950/20 border border-purple-200/80 dark:border-purple-800/50 flex items-center justify-between gap-3">
+                                                            <div class="min-w-0">
+                                                                <h5 class="text-sm font-bold text-gray-900 dark:text-white truncate">{{ $sAssign->title }}</h5>
+                                                                <p class="text-[11px] text-gray-500 mt-0.5">
+                                                                    {{ $sAssign->questions->count() }} Questions &bull; {{ $sAssign->max_marks }} Marks
+                                                                    @if($sub)
+                                                                        &bull; <span class="font-bold text-emerald-700">Completed ({{ $sub->marks_awarded }} / {{ $sAssign->max_marks }})</span>
+                                                                    @endif
+                                                                </p>
+                                                            </div>
+                                                            @if($sub)
+                                                                <a href="{{ route('student.assignments.show', $sAssign->id) }}" class="px-3 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl shrink-0">
+                                                                    Review &rarr;
+                                                                </a>
+                                                            @elseif($sAssign->isPastDue())
+                                                                <span class="px-3 py-2 bg-gray-200 text-gray-600 text-xs font-bold rounded-xl shrink-0">Closed</span>
+                                                            @else
+                                                                <a href="{{ route('student.assignments.show', $sAssign->id) }}" class="px-3 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-xl shrink-0">
+                                                                    Start Assessment &rarr;
+                                                                </a>
+                                                            @endif
+                                                        </div>
+                                                    @endforeach
+                                                </div>
+                                            </div>
+                                        @endif
+                                    </div>
+                                @endif
+                                </div>
+                            </div>
+                        @endforeach
+                        </div>
+                    </div>
+                @elseif(!empty($isOneCreditCourse))
+                    <div class="bg-white dark:bg-[#151B23] rounded-2xl border border-gray-200 dark:border-[#273244] p-10 text-center shadow-2xs">
+                        <div class="w-14 h-14 bg-indigo-50 dark:bg-indigo-950/50 rounded-2xl flex items-center justify-center mx-auto text-indigo-600 dark:text-indigo-400 mb-3 border border-indigo-100 dark:border-indigo-800/50">
+                            <svg class="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h7"></path></svg>
+                        </div>
+                        <h3 class="text-base font-extrabold text-gray-900 dark:text-white">No Learning Steps Added Yet</h3>
+                        <p class="mt-1 text-xs text-gray-500 dark:text-slate-400 max-w-md mx-auto">Your faculty has not set up the step-by-step learning modules for this One Credit Course yet.</p>
+                    </div>
+                @endif
+
+                @if(empty($isOneCreditCourse))
+                <!-- Materials Directory (Full Width & Professional - Regular Curriculum Courses Only) -->
                 <div class="course-materials-directory bg-white dark:bg-[#151B23] rounded-2xl shadow-2xs border border-gray-200/90 dark:border-[#273244] overflow-hidden flex flex-col">
                     <div class="course-materials-header px-5 sm:px-6 py-3.5 border-b border-gray-100 dark:border-[#273244] bg-gray-50/80 dark:bg-[#151B23] flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
                         <div class="shrink-0">
@@ -659,6 +769,7 @@
                         </div>
                     </div>
                 </div>
+                @endif
             </div>
             
             <footer class="mt-8 border-t border-gray-200 dark:border-[#273244] pt-4 pb-2">
@@ -1012,6 +1123,46 @@
                 window.filterMaterialsLive();
             }
         });
+
+        window.toggleOccStudentStep = function(stepNum, forceOpen = false) {
+            const targetBody = document.getElementById('occ-step-body-' + stepNum);
+            const targetHeader = document.getElementById('occ-step-header-' + stepNum);
+            const targetCard = document.getElementById('occ-step-card-' + stepNum);
+            if (!targetBody) return;
+
+            const isCurrentlyOpen = !targetBody.classList.contains('hidden');
+            const shouldOpen = forceOpen ? true : !isCurrentlyOpen;
+
+            // Close all step bodies so only the active clicked step is open cleanly
+            document.querySelectorAll('.occ-step-body').forEach(function(bodyEl) {
+                bodyEl.classList.add('hidden');
+            });
+            document.querySelectorAll('[id^="occ-step-header-"]').forEach(function(btn) {
+                btn.setAttribute('aria-expanded', 'false');
+            });
+            document.querySelectorAll('[id^="occ-step-chevron-"]').forEach(function(chev) {
+                chev.classList.remove('rotate-180');
+            });
+            document.querySelectorAll('.occ-step-card').forEach(function(card) {
+                card.classList.remove('ring-2', 'ring-indigo-500/30', 'shadow-md');
+            });
+            document.querySelectorAll('.occ-step-pill').forEach(function(pill) {
+                pill.classList.remove('ring-2', 'ring-indigo-500', 'shadow-sm', 'scale-[1.02]');
+            });
+
+            if (shouldOpen) {
+                targetBody.classList.remove('hidden');
+                if (targetHeader) targetHeader.setAttribute('aria-expanded', 'true');
+                const targetChev = document.getElementById('occ-step-chevron-' + stepNum);
+                if (targetChev) targetChev.classList.add('rotate-180');
+                if (targetCard) targetCard.classList.add('ring-2', 'ring-indigo-500/30', 'shadow-md');
+                const targetPill = document.getElementById('occ-step-pill-' + stepNum);
+                if (targetPill) targetPill.classList.add('ring-2', 'ring-indigo-500', 'shadow-sm', 'scale-[1.02]');
+                if (forceOpen && targetCard) {
+                    targetCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                }
+            }
+        };
     </script>
     <script src="https://cdn.jsdelivr.net/npm/tom-select@2.2.2/dist/js/tom-select.complete.min.js"></script>
 </body>

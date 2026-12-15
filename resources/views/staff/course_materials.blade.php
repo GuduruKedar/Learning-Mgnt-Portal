@@ -29,9 +29,28 @@
                 $materialStoreRoute = $isOneCreditCourse
                     ? route('staff.one_credit_courses.materials.store', $course->id)
                     : route('staff.courses.materials.store', $course->id);
+                $divisionStoreRoute = $isOneCreditCourse
+                    ? route('staff.one_credit_courses.divisions.store', $course->id)
+                    : route('staff.courses.divisions.store', $course->id);
                 $createAssignmentRoute = $isOneCreditCourse
                     ? route('staff.assignments.create', ['one_credit_course_id' => $course->id])
                     : route('staff.assignments.create', ['course_id' => $course->id]);
+                $subfolderCategories = \App\Models\CourseMaterial::buildDivisionCategories($materials, $customDivisions ?? collect());
+                $occStepLabelByStepId = [];
+                $occDivisionStepLabelMap = [];
+                if ($isOneCreditCourse && isset($courseSteps)) {
+                    foreach ($courseSteps as $stIdx => $stObj) {
+                        $stNum = $stIdx + 1;
+                        $rawStTitle = trim($stObj->title);
+                        $cleanStLabel = preg_match('/^step\s*' . $stNum . '(?:\b|:|\s|-|—)/i', $rawStTitle)
+                            ? $rawStTitle
+                            : ('Step ' . $stNum . ': ' . $rawStTitle);
+                        $occStepLabelByStepId[(int) $stObj->id] = $cleanStLabel;
+                        foreach ($stObj->divisions as $sDiv) {
+                            $occDivisionStepLabelMap[mb_strtolower(trim($sDiv->division_name))] = $cleanStLabel;
+                        }
+                    }
+                }
             @endphp
             <div class="w-full space-y-6">
 
@@ -131,8 +150,9 @@
                     </div>
                 </div>
 
-                <!-- 3 Quick Interactive Metric Cards Grid -->
-                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <!-- Quick Interactive Metric Cards Grid -->
+                @php $courseSteps = $courseSteps ?? collect(); @endphp
+                <div class="grid grid-cols-1 {{ $isOneCreditCourse ? 'md:grid-cols-4' : 'md:grid-cols-3' }} gap-4">
                     <!-- Course Materials Card -->
                     <button type="button" onclick="switchCourseTab('materials')" id="metric-card-materials" class="flex items-center gap-4 p-4 sm:p-5 rounded-2xl bg-white dark:bg-[#151B23] border border-gray-200 dark:border-[#273244] transition-all duration-200 text-left cursor-pointer group shadow-2xs hover:shadow course-metric-card">
                         <div class="w-12 h-12 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-100 dark:border-indigo-800/50 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0 shadow-2xs transition-colors">
@@ -160,6 +180,22 @@
                             </div>
                         </div>
                     </button>
+
+                    @if($isOneCreditCourse)
+                    <!-- Course Structure (Steps) Metric Card -->
+                    <button type="button" onclick="switchCourseTab('structure')" id="metric-card-structure" class="flex items-center gap-4 p-4 sm:p-5 rounded-2xl bg-white dark:bg-[#151B23] border border-gray-200 dark:border-[#273244] transition-all duration-200 text-left cursor-pointer group shadow-2xs hover:shadow course-metric-card">
+                        <div class="w-12 h-12 rounded-xl bg-amber-50 dark:bg-amber-950/60 border border-amber-100 dark:border-amber-800/50 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0 shadow-2xs transition-colors">
+                            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h7"></path></svg>
+                        </div>
+                        <div class="min-w-0 flex-1">
+                            <p class="text-xs font-extrabold uppercase tracking-wider text-amber-600 dark:text-amber-400">Course Structure</p>
+                            <div class="mt-1 flex items-baseline gap-1.5 flex-wrap">
+                                <span class="text-2xl sm:text-3xl font-black text-gray-900 dark:text-white leading-none stat-number">{{ $courseSteps->count() }}</span>
+                                <span class="text-xs font-medium text-gray-500 dark:text-slate-400 stat-subtext">Learning steps</span>
+                            </div>
+                        </div>
+                    </button>
+                    @endif
 
                     <!-- Students Metric Card -->
                     <button type="button" onclick="switchCourseTab('overview')" id="metric-card-overview" class="flex items-center gap-4 p-4 sm:p-5 rounded-2xl bg-white dark:bg-[#151B23] border border-gray-200 dark:border-[#273244] transition-all duration-200 text-left cursor-pointer group shadow-2xs hover:shadow course-metric-card">
@@ -266,141 +302,6 @@
                         </div>
 
                         @php
-                            $subfolderCategories = [
-                                'Course objective and outcomes' => [
-                                    'name' => 'Course Objectives & Outcomes (CO / PO)',
-                                    'badge' => 'Course Objectives',
-                                    'short_name' => 'Course Objectives & Outcomes',
-                                    'description' => 'Course educational goals, course outcomes (COs), program outcomes (POs), and learning taxonomies',
-                                    'color' => 'purple',
-                                    'border_accent' => 'border-purple-200/90',
-                                    'header_gradient' => 'from-purple-50/90 via-purple-50/40 to-white',
-                                    'icon_bg' => 'bg-purple-100 text-purple-700 border border-purple-200',
-                                    'badge_class' => 'bg-purple-100 text-purple-800 border-purple-200',
-                                    'icon' => '🎯',
-                                ],
-                                'Syllabus document' => [
-                                    'name' => 'Syllabus Document',
-                                    'badge' => 'Syllabus',
-                                    'short_name' => 'Syllabus Document',
-                                    'description' => 'Official curriculum breakdown, lecture schedule, evaluation schemes, and textbook references',
-                                    'color' => 'blue',
-                                    'border_accent' => 'border-blue-200/90',
-                                    'header_gradient' => 'from-blue-50/90 via-blue-50/40 to-white',
-                                    'icon_bg' => 'bg-blue-100 text-blue-700 border border-blue-200',
-                                    'badge_class' => 'bg-blue-100 text-blue-800 border-blue-200',
-                                    'icon' => '📜',
-                                ],
-                                'PPTs' => [
-                                    'name' => 'PowerPoint Presentations (PPTs)',
-                                    'badge' => 'PPTs / Slides',
-                                    'short_name' => 'PPTs',
-                                    'description' => 'Lecture slide decks, interactive visual presentations, and module slides',
-                                    'color' => 'amber',
-                                    'border_accent' => 'border-amber-200/90',
-                                    'header_gradient' => 'from-amber-50/90 via-amber-50/40 to-white',
-                                    'icon_bg' => 'bg-amber-100 text-amber-700 border border-amber-200',
-                                    'badge_class' => 'bg-amber-100 text-amber-800 border-amber-200',
-                                    'icon' => '📊',
-                                ],
-                                'Lecture notes' => [
-                                    'name' => 'Lecture Notes & Study Material',
-                                    'badge' => 'Lecture Notes',
-                                    'short_name' => 'Lecture Notes',
-                                    'description' => 'Comprehensive class reading notes, module summaries, and study handouts',
-                                    'color' => 'emerald',
-                                    'border_accent' => 'border-emerald-200/90',
-                                    'header_gradient' => 'from-emerald-50/90 via-emerald-50/40 to-white',
-                                    'icon_bg' => 'bg-emerald-100 text-emerald-700 border border-emerald-200',
-                                    'badge_class' => 'bg-emerald-100 text-emerald-800 border-emerald-200',
-                                    'icon' => '📝',
-                                ],
-                                'Lab manual' => [
-                                    'name' => 'Lab Manual & Practical Guides',
-                                    'badge' => 'Lab Manual',
-                                    'short_name' => 'Lab Manual',
-                                    'description' => 'Laboratory instructions, experiment procedures, code guides, and viva reference sheets',
-                                    'color' => 'teal',
-                                    'border_accent' => 'border-teal-200/90',
-                                    'header_gradient' => 'from-teal-50/90 via-teal-50/40 to-white',
-                                    'icon_bg' => 'bg-teal-100 text-teal-700 border border-teal-200',
-                                    'badge_class' => 'bg-teal-100 text-teal-800 border-teal-200',
-                                    'icon' => '🧪',
-                                ],
-                                'Assigment Questions' => [
-                                    'name' => 'Assignment Questions',
-                                    'badge' => 'Assignment Questions',
-                                    'short_name' => 'Assigment Questions',
-                                    'description' => 'Homework tasks, practice assignments, problem sets, and case study briefs',
-                                    'color' => 'indigo',
-                                    'border_accent' => 'border-indigo-200/90',
-                                    'header_gradient' => 'from-indigo-50/90 via-indigo-50/40 to-white',
-                                    'icon_bg' => 'bg-indigo-100 text-indigo-700 border border-indigo-200',
-                                    'badge_class' => 'bg-indigo-100 text-indigo-800 border-indigo-200',
-                                    'icon' => '📋',
-                                ],
-                                'Question Bank' => [
-                                    'name' => 'Question Bank & Solved Problems',
-                                    'badge' => 'Question Bank',
-                                    'short_name' => 'Question Bank',
-                                    'description' => 'Unit-wise question pools, model answers, 2-mark & 16-mark compilations',
-                                    'color' => 'violet',
-                                    'border_accent' => 'border-violet-200/90',
-                                    'header_gradient' => 'from-violet-50/90 via-violet-50/40 to-white',
-                                    'icon_bg' => 'bg-violet-100 text-violet-700 border border-violet-200',
-                                    'badge_class' => 'bg-violet-100 text-violet-800 border-violet-200',
-                                    'icon' => '🗂️',
-                                ],
-                                'Gate Questions' => [
-                                    'name' => 'GATE Questions & Competitive Prep',
-                                    'badge' => 'GATE Questions',
-                                    'short_name' => 'Gate Questions',
-                                    'description' => 'GATE examination previous year questions, solutions, and competitive mock drills',
-                                    'color' => 'orange',
-                                    'border_accent' => 'border-orange-200/90',
-                                    'header_gradient' => 'from-orange-50/90 via-orange-50/40 to-white',
-                                    'icon_bg' => 'bg-orange-100 text-orange-700 border border-orange-200',
-                                    'badge_class' => 'bg-orange-100 text-orange-800 border-orange-200',
-                                    'icon' => '🎓',
-                                ],
-                                'Previous Question Papers' => [
-                                    'name' => 'Previous Question Papers (QP)',
-                                    'badge' => 'Previous Question Papers',
-                                    'short_name' => 'Previous Question Papers',
-                                    'description' => 'University semester end examination papers, mid-term tests, and archival papers',
-                                    'color' => 'cyan',
-                                    'border_accent' => 'border-cyan-200/90',
-                                    'header_gradient' => 'from-cyan-50/90 via-cyan-50/40 to-white',
-                                    'icon_bg' => 'bg-cyan-100 text-cyan-700 border border-cyan-200',
-                                    'badge_class' => 'bg-cyan-100 text-cyan-800 border-cyan-200',
-                                    'icon' => '📑',
-                                ],
-                                'Videos' => [
-                                    'name' => 'Recorded Lectures & Videos',
-                                    'badge' => 'Videos',
-                                    'short_name' => 'Videos',
-                                    'description' => 'Video recordings, YouTube playlist links, webinar clips, and visual demonstrations',
-                                    'color' => 'red',
-                                    'border_accent' => 'border-red-200/90',
-                                    'header_gradient' => 'from-red-50/90 via-red-50/40 to-white',
-                                    'icon_bg' => 'bg-red-100 text-red-700 border border-red-200',
-                                    'badge_class' => 'bg-red-100 text-red-800 border-red-200',
-                                    'icon' => '🎥',
-                                ],
-                                'Additional material' => [
-                                    'name' => 'Additional Material & References',
-                                    'badge' => 'Additional Material',
-                                    'short_name' => 'Additional material',
-                                    'description' => 'Supplementary reference documents, spreadsheets, external web links, and extra materials',
-                                    'color' => 'slate',
-                                    'border_accent' => 'border-slate-200/90',
-                                    'header_gradient' => 'from-slate-50/90 via-slate-50/40 to-white',
-                                    'icon_bg' => 'bg-slate-100 text-slate-700 border border-slate-200',
-                                    'badge_class' => 'bg-slate-100 text-slate-800 border-slate-200',
-                                    'icon' => '📁',
-                                ],
-                            ];
-
                             $groupedMaterials = [];
                             foreach ($subfolderCategories as $k => $c) {
                                 $groupedMaterials[$k] = collect();
@@ -549,8 +450,18 @@
                                                                     'division' => $material->effective_division,
                                                                     'platform' => $material->platform,
                                                                     'type' => $material->type,
+                                                                    'step_id' => $material->one_credit_step_id,
                                                                     'updateUrl' => route('staff.courses.materials.update', $material->id)
                                                                 ];
+                                                                $matStepLabel = null;
+                                                                if ($isOneCreditCourse) {
+                                                                    if (!empty($material->one_credit_step_id) && isset($occStepLabelByStepId[(int) $material->one_credit_step_id])) {
+                                                                        $matStepLabel = $occStepLabelByStepId[(int) $material->one_credit_step_id];
+                                                                    } else {
+                                                                        $divKeyLower = mb_strtolower(\App\Models\CourseMaterial::resolveDivisionName($material->effective_division) ?? '');
+                                                                        $matStepLabel = $occDivisionStepLabelMap[$divKeyLower] ?? null;
+                                                                    }
+                                                                }
                                                             @endphp
 
                                                             <div class="flex items-center justify-between gap-3 mb-3.5">
@@ -686,6 +597,20 @@
                                                                     <span class="font-bold text-gray-800 dark:text-slate-200 truncate max-w-[130px]">{{ trim(($material->staff->profile->first_name ?? '') . ' ' . ($material->staff->profile->last_name ?? '')) ?: ($material->staff->username ?? 'Faculty') }}</span>
                                                                 </div>
                                                             </div>
+                                                            @if($isOneCreditCourse)
+                                                                <div class="mt-2">
+                                                                    @if($matStepLabel)
+                                                                        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-indigo-600 text-white shadow-2xs" title="Learning Step Assignment">
+                                                                            <svg class="w-3 h-3 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M4 6h16M4 12h16M4 18h7"></path></svg>
+                                                                            <span>In {{ $matStepLabel }}</span>
+                                                                        </span>
+                                                                    @else
+                                                                        <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800/60" title="Not assigned to any Learning Step yet">
+                                                                            <span>Not in any Step</span>
+                                                                        </span>
+                                                                    @endif
+                                                                </div>
+                                                            @endif
                                                         </div>
                                                     </div>
                                                     
@@ -755,8 +680,18 @@
                                                             'division' => $material->effective_division,
                                                             'platform' => $material->platform,
                                                             'type' => $material->type,
+                                                            'step_id' => $material->one_credit_step_id,
                                                             'updateUrl' => route('staff.courses.materials.update', $material->id)
                                                         ];
+                                                        $tableMatStepLabel = null;
+                                                        if ($isOneCreditCourse) {
+                                                            if (!empty($material->one_credit_step_id) && isset($occStepLabelByStepId[(int) $material->one_credit_step_id])) {
+                                                                $tableMatStepLabel = $occStepLabelByStepId[(int) $material->one_credit_step_id];
+                                                            } else {
+                                                                $divKeyLower = mb_strtolower(\App\Models\CourseMaterial::resolveDivisionName($material->effective_division) ?? '');
+                                                                $tableMatStepLabel = $occDivisionStepLabelMap[$divKeyLower] ?? null;
+                                                            }
+                                                        }
                                                     @endphp
                                                     <tr class="hover:bg-indigo-50/40 dark:hover:bg-[#1C2128]/60 transition-colors material-table-row"
                                                         data-material-title="{{ strtolower($material->title) }}"
@@ -835,6 +770,19 @@
                                                                     <span>{{ $matMeta['icon'] }}</span>
                                                                     <span>{{ $matMeta['short_name'] }}</span>
                                                                 </span>
+                                                            @endif
+                                                            @if($isOneCreditCourse)
+                                                                <div class="mt-1">
+                                                                    @if($tableMatStepLabel)
+                                                                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-indigo-600 text-white">
+                                                                            <span>In {{ $tableMatStepLabel }}</span>
+                                                                        </span>
+                                                                    @else
+                                                                        <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200">
+                                                                            <span>Not in any Step</span>
+                                                                        </span>
+                                                                    @endif
+                                                                </div>
                                                             @endif
                                                         </td>
                                                         <td class="px-5 py-3.5 whitespace-nowrap">
@@ -988,6 +936,26 @@
                                                 {{ $assignment->title }}
                                             </h3>
 
+                                            @if($isOneCreditCourse)
+                                                @php
+                                                    $assignStepLabel = !empty($assignment->one_credit_step_id)
+                                                        ? ($occStepLabelByStepId[(int) $assignment->one_credit_step_id] ?? null)
+                                                        : null;
+                                                @endphp
+                                                <div class="mt-1.5 mb-2">
+                                                    @if($assignStepLabel)
+                                                        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-indigo-600 text-white shadow-2xs" title="Learning Step Assignment">
+                                                            <svg class="w-3 h-3 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M4 6h16M4 12h16M4 18h7"></path></svg>
+                                                            <span>In {{ $assignStepLabel }}</span>
+                                                        </span>
+                                                    @else
+                                                        <span class="inline-flex items-center px-2.5 py-1 rounded-lg text-[11px] font-bold bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800/60" title="Not assigned to any Learning Step yet">
+                                                            <span>Not in any Step</span>
+                                                        </span>
+                                                    @endif
+                                                </div>
+                                            @endif
+
                                             @if($assignment->description)
                                                 <p class="text-xs text-gray-600 dark:text-slate-300 line-clamp-2 mt-2 mb-4 bg-gray-50 dark:bg-[#1C2128] p-2.5 rounded-lg border border-gray-100 dark:border-[#273244]">
                                                     {{ $assignment->description }}
@@ -1027,6 +995,205 @@
                         </div>
                     @endif
                 </div>
+
+                @if($isOneCreditCourse)
+                <!-- ========================================================= -->
+                <!-- TAB PANEL 2B: ONE CREDIT COURSE STEP-WISE STRUCTURE       -->
+                <!-- ========================================================= -->
+                <div id="course-panel-structure" role="tabpanel" class="hidden space-y-6">
+                    <div class="bg-white dark:bg-[#151B23] p-5 rounded-2xl shadow-sm border border-gray-100 dark:border-[#273244] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                        <div>
+                            <h3 class="text-base font-extrabold text-gray-900 dark:text-white">Step-Wise Learning Structure</h3>
+                            <p class="text-xs text-gray-500 dark:text-slate-400 mt-0.5">Group 2–3 divisions/modules and an assessment into each step. Students unlock Step N+1 only after completing Step N's assessment(s).</p>
+                        </div>
+                        <button type="button" onclick="openStepStructureModal()" class="inline-flex items-center px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl shadow-xs text-xs font-bold transition-all cursor-pointer shrink-0">
+                            <svg class="w-4 h-4 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
+                            Add Learning Step
+                        </button>
+                    </div>
+
+                    @if($courseSteps->isEmpty())
+                        <div class="bg-white dark:bg-[#151B23] rounded-2xl shadow-sm border border-gray-100 dark:border-[#273244] p-12 text-center">
+                            <div class="w-16 h-16 bg-amber-50 dark:bg-amber-950/60 rounded-2xl flex items-center justify-center mx-auto text-amber-600 dark:text-amber-400 mb-4">
+                                <svg class="h-8 w-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h7"></path></svg>
+                            </div>
+                            <h3 class="text-lg font-bold text-gray-900 dark:text-white">No Course Steps Configured Yet</h3>
+                            <p class="mt-1 text-sm text-gray-500 dark:text-slate-400 max-w-md mx-auto">Create Step 1 (e.g., 2–3 divisions + Quiz 1) and Step 2 (next 2–3 divisions + Quiz 2). Students will only see Step 2 materials and assignments after completing Step 1's assignment.</p>
+                            <div class="mt-6">
+                                <button type="button" onclick="openStepStructureModal()" class="inline-flex items-center px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-xl shadow-sm transition-all cursor-pointer">
+                                    Create Step 1
+                                </button>
+                            </div>
+                        </div>
+                    @else
+                        <div class="space-y-4">
+                            @foreach($courseSteps as $stepIdx => $step)
+                                @php
+                                    $stepPayload = [
+                                        'id' => $step->id,
+                                        'title' => $step->title,
+                                        'description' => $step->description ?? '',
+                                        'material_ids' => $step->materials->pluck('id')->values()->all(),
+                                        'divisions' => $step->divisions->pluck('division_name')->values()->all(),
+                                        'assignment_ids' => $step->assignments->pluck('id')->values()->all(),
+                                        'updateUrl' => route('staff.one_credit_courses.steps.update', [$course->id, $step->id]),
+                                    ];
+                                @endphp
+                                <div class="bg-white dark:bg-[#151B23] rounded-2xl border border-gray-200 dark:border-[#273244] shadow-2xs overflow-hidden">
+                                    <div class="px-5 py-4 bg-slate-50/80 dark:bg-[#1C2128] border-b border-gray-100 dark:border-[#273244] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                                        <div class="flex items-center gap-3 min-w-0">
+                                            <span class="px-3 py-1 rounded-lg text-xs font-extrabold bg-indigo-600 text-white shrink-0">
+                                                Step {{ $stepIdx + 1 }}
+                                            </span>
+                                            <div class="min-w-0">
+                                                <h4 class="text-sm sm:text-base font-extrabold text-gray-900 dark:text-white truncate">{{ $step->title }}</h4>
+                                                @if($step->description)
+                                                    <p class="text-xs text-gray-500 dark:text-slate-400 truncate">{{ $step->description }}</p>
+                                                @endif
+                                            </div>
+                                        </div>
+
+                                        <div class="flex items-center gap-1.5 flex-wrap shrink-0">
+                                            <button type="button"
+                                                data-step='@json($stepPayload)'
+                                                onclick="openStepStructureModal(JSON.parse(this.getAttribute('data-step')))"
+                                                class="px-3 py-1.5 rounded-lg text-xs font-bold bg-indigo-50 hover:bg-indigo-600 text-indigo-700 hover:text-white border border-indigo-200 transition-colors cursor-pointer">
+                                                Edit Structure
+                                            </button>
+                                            <form method="POST" action="{{ route('staff.one_credit_courses.steps.destroy', [$course->id, $step->id]) }}" onsubmit="return confirm('Remove Step {{ $stepIdx + 1 }}? Its materials and assignments will remain in the course.');" class="inline">
+                                                @csrf
+                                                @method('DELETE')
+                                                <button type="submit" class="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-rose-50 hover:bg-rose-600 text-rose-600 hover:text-white border border-rose-200 transition-colors cursor-pointer">
+                                                    Delete
+                                                </button>
+                                            </form>
+                                        </div>
+                                    </div>
+
+                                    <div class="p-5 grid grid-cols-1 md:grid-cols-2 gap-4">
+                                        <!-- Study Materials & Divisions in this Step -->
+                                        <div class="p-4 rounded-xl bg-gray-50/80 dark:bg-[#1C2128] border border-gray-100 dark:border-[#273244] space-y-3">
+                                            <div>
+                                                <p class="text-[11px] font-extrabold uppercase tracking-wider text-gray-500 dark:text-slate-400 mb-2">
+                                                    Study Materials ({{ $step->materials->count() }})
+                                                </p>
+                                                @if($step->materials->isEmpty())
+                                                    <p class="text-xs text-gray-400 italic">No individual study materials assigned yet.</p>
+                                                @else
+                                                    <div class="flex flex-col gap-1.5">
+                                                        @foreach($step->materials as $sMat)
+                                                            @php
+                                                                $sMatOpenUrl = $sMat->type === 'link' ? $sMat->url_or_path : route('materials.view', $sMat->id);
+                                                                $canDelStepMat = Auth::user()->role === 'sa'
+                                                                    || Auth::user()->role === 'admin'
+                                                                    || ($course->faculty && $course->faculty->contains(Auth::id()))
+                                                                    || $sMat->staff_id === Auth::id();
+                                                                $sMatDelUrl = route('staff.courses.materials.destroy', $sMat->id);
+                                                            @endphp
+                                                            <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-white dark:bg-[#151B23] border border-gray-200 dark:border-[#273244] hover:border-indigo-400 hover:bg-indigo-50/30 dark:hover:bg-indigo-950/20 text-xs shadow-2xs transition-colors">
+                                                                <a href="{{ $sMatOpenUrl }}" target="_blank" rel="noopener noreferrer" title="Open {{ $sMat->title }} in new tab"
+                                                                   class="flex items-center justify-between gap-2 min-w-0 flex-1 group">
+                                                                    <span class="font-bold text-gray-800 dark:text-slate-200 group-hover:text-indigo-700 dark:group-hover:text-indigo-300 truncate">📄 {{ $sMat->title }}</span>
+                                                                    <div class="flex items-center gap-1 shrink-0">
+                                                                        <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100 dark:bg-[#273244] text-slate-600 dark:text-slate-300 uppercase">{{ $sMat->platform ?: $sMat->type }}</span>
+                                                                        <span class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300">{{ $sMat->effective_division }}</span>
+                                                                    </div>
+                                                                </a>
+                                                                @if($canDelStepMat)
+                                                                    <button type="button"
+                                                                        onclick="openUniversalDeleteModal({
+                                                                            title: 'Delete Course Material',
+                                                                            subtitle: 'Confirm learning material removal',
+                                                                            itemName: '{{ addslashes($sMat->title) }}',
+                                                                            itemCode: '{{ strtoupper($sMat->type) }}',
+                                                                            itemBadge: '{{ ucfirst($sMat->platform ?: 'Material') }}',
+                                                                            itemMeta: 'Course: {{ addslashes($course->code) }} - {{ addslashes($course->name) }}',
+                                                                            cascadeItems: [
+                                                                                { title: 'Material Type', count: '{{ ucfirst($sMat->type) }} Resource', icon: 'file' },
+                                                                                { title: 'Storage Status', count: '{{ $sMat->type === 'file' ? 'Local File Deleted' : 'URL Removed' }}', icon: 'material' }
+                                                                            ],
+                                                                            warningTitle: 'Delete {{ addslashes($sMat->title) }}?',
+                                                                            warningBody: 'Are you sure you want to permanently delete this learning resource from {{ addslashes($course->code) }}? If it is a file, it will be deleted from the server storage.',
+                                                                            deleteUrl: '{{ $sMatDelUrl }}',
+                                                                            submitBtnText: 'Yes, Delete Material'
+                                                                        })"
+                                                                        class="w-7 h-7 flex items-center justify-center rounded-lg bg-rose-50 text-rose-600 border border-rose-200 hover:bg-rose-600 hover:text-white hover:border-rose-600 transition-colors cursor-pointer shrink-0"
+                                                                        title="Delete Material">
+                                                                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                                                                    </button>
+                                                                @endif
+                                                            </div>
+                                                        @endforeach
+                                                    </div>
+                                                @endif
+                                            </div>
+                                            @if($step->divisions->isNotEmpty())
+                                                <div class="pt-2 border-t border-gray-200/70 dark:border-[#273244]">
+                                                    <p class="text-[11px] font-extrabold uppercase tracking-wider text-gray-500 dark:text-slate-400 mb-1.5">
+                                                        Whole Divisions ({{ $step->divisions->count() }})
+                                                    </p>
+                                                    <div class="flex flex-wrap gap-2">
+                                                        @foreach($step->divisions as $sDiv)
+                                                            @php $divMatCount = isset($groupedMaterials[$sDiv->division_name]) ? $groupedMaterials[$sDiv->division_name]->count() : 0; @endphp
+                                                            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold bg-white dark:bg-[#151B23] text-gray-800 dark:text-slate-200 border border-gray-200 dark:border-[#273244] shadow-2xs">
+                                                                <span>📂 {{ $sDiv->division_name }}</span>
+                                                                <span class="text-[10px] px-1.5 py-0.5 rounded bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300">{{ $divMatCount }}</span>
+                                                            </span>
+                                                        @endforeach
+                                                    </div>
+                                                </div>
+                                            @endif
+                                        </div>
+
+                                        <!-- Assessments in this Step -->
+                                        <div class="p-4 rounded-xl bg-purple-50/50 dark:bg-purple-950/20 border border-purple-100 dark:border-purple-900/40">
+                                            <p class="text-[11px] font-extrabold uppercase tracking-wider text-purple-700 dark:text-purple-300 mb-2">
+                                                Required Assessment to Unlock Next Step ({{ $step->assignments->count() }})
+                                            </p>
+                                            @if($step->assignments->isEmpty())
+                                                <p class="text-xs text-gray-500 italic">No assessment assigned (materials-only step; next step stays unlocked).</p>
+                                            @else
+                                                <div class="space-y-2">
+                                                    @foreach($step->assignments as $sAssign)
+                                                        @php
+                                                            $qCount = $sAssign->questions_count ?? $sAssign->questions->count();
+                                                            $subCount = $sAssign->submissions_count ?? 0;
+                                                            $statusColors = match($sAssign->status) {
+                                                                'published' => 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800/50',
+                                                                'closed' => 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/50 dark:text-rose-300 dark:border-rose-800/50',
+                                                                default => 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-800/50',
+                                                            };
+                                                        @endphp
+                                                        <div class="px-3.5 py-2.5 rounded-xl bg-white dark:bg-[#151B23] border border-purple-200/80 dark:border-purple-800/50 text-xs space-y-1.5 select-text">
+                                                            <div class="flex items-center justify-between gap-2">
+                                                                <span class="font-bold text-gray-900 dark:text-white truncate">{{ $sAssign->title }}</span>
+                                                                <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold border shrink-0 {{ $statusColors }}">
+                                                                    {{ ucfirst($sAssign->status ?? 'published') }}
+                                                                </span>
+                                                            </div>
+                                                            <div class="flex items-center gap-2 flex-wrap text-[11px] text-gray-500 dark:text-slate-400">
+                                                                <span><strong class="text-gray-700 dark:text-slate-200">{{ $qCount }}</strong> {{ Str::plural('Question', $qCount) }}</span>
+                                                                <span>&bull;</span>
+                                                                <span><strong class="text-gray-700 dark:text-slate-200">{{ $sAssign->max_marks ?? 0 }}</strong> {{ Str::plural('Mark', $sAssign->max_marks ?? 0) }}</span>
+                                                                <span>&bull;</span>
+                                                                <span><strong class="text-gray-700 dark:text-slate-200">{{ $subCount }}</strong> {{ Str::plural('Submission', $subCount) }}</span>
+                                                                @if($sAssign->due_date)
+                                                                    <span>&bull;</span>
+                                                                    <span>Due {{ $sAssign->due_date->format('M d, Y h:i A') }}</span>
+                                                                @endif
+                                                            </div>
+                                                        </div>
+                                                    @endforeach
+                                                </div>
+                                            @endif
+                                        </div>
+                                    </div>
+                                </div>
+                            @endforeach
+                        </div>
+                    @endif
+                </div>
+                @endif
 
                 <!-- ========================================================= -->
                 <!-- TAB PANEL 3: COURSE OVERVIEW & ENROLLED STUDENTS           -->
@@ -1268,6 +1435,7 @@
                     <form action="{{ $materialStoreRoute }}" method="POST">
                         @csrf
                         <input type="hidden" name="type" value="link">
+                        <input type="hidden" name="return_tab" class="material-return-tab" value="">
                         <div class="space-y-4">
                             <div>
                                 <label class="block text-xs font-bold uppercase tracking-wider text-gray-700 dark:text-slate-300 mb-1.5">Material Title <span class="text-red-500">*</span></label>
@@ -1283,21 +1451,28 @@
                             </div>
 
                             <div>
-                                <label class="block text-xs font-bold uppercase tracking-wider text-gray-700 dark:text-slate-300 mb-1.5">Material Division / Section <span class="text-red-500">*</span></label>
-                                <select name="division" id="link-division-select" class="w-full px-3 py-2.5 text-xs sm:text-sm border border-gray-300 dark:border-[#273244] bg-white dark:bg-[#1C2128] text-gray-900 dark:text-white rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 @error('division') border-red-500 @enderror transition-all font-medium" required>
+                                <div class="flex items-center justify-between gap-2 mb-1.5">
+                                    <label class="block text-xs font-bold uppercase tracking-wider text-gray-700 dark:text-slate-300">Material Division / Section <span class="text-red-500">*</span></label>
+                                    <button type="button" onclick="toggleDivisionCreator('link')" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 transition-colors cursor-pointer">
+                                        <span>+ Create Division</span>
+                                    </button>
+                                </div>
+                                <select name="division" id="link-division-select" onchange="handleDivisionSelectChange(this, 'link')" class="course-division-select w-full px-3 py-2.5 text-xs sm:text-sm border border-gray-300 dark:border-[#273244] bg-white dark:bg-[#1C2128] text-gray-900 dark:text-white rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 @error('division') border-red-500 @enderror transition-all font-medium" required>
                                     <option value="">Select Division</option>
-                                    <option value="Course objective and outcomes" {{ old('type') === 'link' && old('division') == 'Course objective and outcomes' ? 'selected' : '' }}>🎯 Course objective and outcomes</option>
-                                    <option value="Syllabus document" {{ old('type') === 'link' && old('division') == 'Syllabus document' ? 'selected' : '' }}>📜 Syllabus document</option>
-                                    <option value="PPTs" {{ old('type') === 'link' && old('division') == 'PPTs' ? 'selected' : '' }}>📊 PPTs</option>
-                                    <option value="Lecture notes" {{ old('type') === 'link' && old('division') == 'Lecture notes' ? 'selected' : '' }}>📝 Lecture notes</option>
-                                    <option value="Lab manual" {{ old('type') === 'link' && old('division') == 'Lab manual' ? 'selected' : '' }}>🧪 Lab manual</option>
-                                    <option value="Assigment Questions" {{ old('type') === 'link' && old('division') == 'Assigment Questions' ? 'selected' : '' }}>📋 Assigment Questions</option>
-                                    <option value="Question Bank" {{ old('type') === 'link' && old('division') == 'Question Bank' ? 'selected' : '' }}>🗂️ Question Bank</option>
-                                    <option value="Gate Questions" {{ old('type') === 'link' && old('division') == 'Gate Questions' ? 'selected' : '' }}>🎓 Gate Questions</option>
-                                    <option value="Previous Question Papers" {{ old('type') === 'link' && old('division') == 'Previous Question Papers' ? 'selected' : '' }}>📑 Previous Question Papers</option>
-                                    <option value="Videos" {{ old('type') === 'link' && old('division') == 'Videos' ? 'selected' : '' }}>🎥 Videos</option>
-                                    <option value="Additional material" {{ old('type') === 'link' && (old('division') == 'Additional material' || !old('division')) ? 'selected' : '' }}>📁 Additional material</option>
+                                    @foreach($subfolderCategories as $divKey => $divMeta)
+                                        <option value="{{ $divKey }}" {{ old('type') === 'link' && (old('division') == $divKey || (!old('division') && $divKey === 'Additional material')) ? 'selected' : '' }}>{{ $divMeta['icon'] }} {{ $divKey }}</option>
+                                    @endforeach
+                                    <option value="__create_new__">+ Create New Division...</option>
                                 </select>
+                                <div id="link-division-creator" class="hidden mt-2.5 p-3 rounded-xl bg-indigo-50/70 dark:bg-indigo-950/30 border border-indigo-200 dark:border-indigo-800/60 space-y-2">
+                                    <label class="block text-[11px] font-bold text-indigo-900 dark:text-indigo-200">New Division Name</label>
+                                    <div class="flex items-center gap-2">
+                                        <input type="text" id="link-custom-division-input" name="custom_division" maxlength="100" placeholder="e.g., Unit 1, Module 2, Workshop Day 1" class="flex-1 px-3 py-2 text-xs border border-indigo-200 dark:border-indigo-800 bg-white dark:bg-[#151B23] text-gray-900 dark:text-white rounded-lg focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+                                        <button type="button" onclick="saveCustomCourseDivision('link')" id="link-save-division-btn" class="px-3 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-lg transition-colors cursor-pointer shrink-0">Create &amp; Select</button>
+                                        <button type="button" onclick="toggleDivisionCreator('link', false)" class="px-2.5 py-2 bg-white dark:bg-[#1C2128] text-gray-600 dark:text-slate-300 border border-gray-200 dark:border-[#273244] text-xs font-semibold rounded-lg hover:bg-gray-50 cursor-pointer shrink-0">Cancel</button>
+                                    </div>
+                                    <p id="link-division-feedback" class="hidden text-[11px] font-semibold"></p>
+                                </div>
                                 @if(old('type') === 'link')
                                     @error('division') <p class="text-red-500 text-xs mt-1">{{ $message }}</p> @enderror
                                 @endif
@@ -1347,6 +1522,18 @@
                                     <span id="link-auto-allocated" class="shrink-0 text-[10px] font-bold px-2 py-0.5 rounded-md"></span>
                                 </div>
                             </div>
+                            @if($isOneCreditCourse && $courseSteps->isNotEmpty())
+                            <div>
+                                <label class="block text-xs font-bold uppercase tracking-wider text-gray-700 dark:text-slate-300 mb-1.5">Assign to Learning Step <span class="text-gray-400 font-normal normal-case">(Optional)</span></label>
+                                <select id="link-step-select" name="one_credit_step_id" class="no-tomselect w-full px-3 py-2.5 text-xs sm:text-sm border border-gray-300 dark:border-[#273244] bg-white dark:bg-[#1C2128] text-gray-900 dark:text-white rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-all font-medium">
+                                    <option value="">-- Not assigned to a specific Step --</option>
+                                    @foreach($courseSteps as $stIdx => $stOpt)
+                                        @php $stLabel = preg_match('/^step\s*' . ($stIdx + 1) . '(?:\b|:|\s|-|—)/i', trim($stOpt->title)) ? trim($stOpt->title) : 'Step ' . ($stIdx + 1) . ': ' . trim($stOpt->title); @endphp
+                                        <option value="{{ $stOpt->id }}" {{ old('type') === 'link' && (string) old('one_credit_step_id') === (string) $stOpt->id ? 'selected' : '' }}>{{ $stLabel }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                            @endif
                             <div class="pt-4 border-t border-gray-100 dark:border-[#273244] flex items-center justify-end gap-2.5">
                                 <button type="button" onclick="closeManageMaterialsModal()" class="px-4 py-2.5 text-xs sm:text-sm font-semibold text-gray-700 dark:text-slate-300 bg-white dark:bg-[#1C2128] border border-gray-300 dark:border-[#273244] rounded-xl hover:bg-gray-50 dark:hover:bg-[#273244] transition-colors focus:outline-none cursor-pointer">Cancel</button>
                                 <button type="submit" class="inline-flex items-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-bold py-2.5 px-5 rounded-xl shadow-xs hover:shadow transition-all cursor-pointer">
@@ -1363,6 +1550,7 @@
                     <form action="{{ $materialStoreRoute }}" method="POST" enctype="multipart/form-data" id="course-material-upload-form">
                         @csrf
                         <input type="hidden" name="type" value="file">
+                        <input type="hidden" name="return_tab" class="material-return-tab" value="">
                         <input type="hidden" name="file_base64" id="file_base64">
                         <input type="hidden" name="file_name" id="file_name">
                         <div class="space-y-4">
@@ -1379,25 +1567,44 @@
                                 @endif
                             </div>
                             <div>
-                                <label class="block text-xs font-bold uppercase tracking-wider text-gray-700 dark:text-slate-300 mb-1.5">Material Division / Section <span class="text-red-500">*</span></label>
-                                <select name="division" id="file-division-select" class="w-full px-3 py-2.5 text-xs sm:text-sm border border-gray-300 dark:border-[#273244] bg-white dark:bg-[#1C2128] text-gray-900 dark:text-white rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 @error('division') border-red-500 @enderror transition-all font-medium" required>
+                                <div class="flex items-center justify-between gap-2 mb-1.5">
+                                    <label class="block text-xs font-bold uppercase tracking-wider text-gray-700 dark:text-slate-300">Material Division / Section <span class="text-red-500">*</span></label>
+                                    <button type="button" onclick="toggleDivisionCreator('file')" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 transition-colors cursor-pointer">
+                                        <span>+ Create Division</span>
+                                    </button>
+                                </div>
+                                <select name="division" id="file-division-select" onchange="handleDivisionSelectChange(this, 'file')" class="course-division-select w-full px-3 py-2.5 text-xs sm:text-sm border border-gray-300 dark:border-[#273244] bg-white dark:bg-[#1C2128] text-gray-900 dark:text-white rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 @error('division') border-red-500 @enderror transition-all font-medium" required>
                                     <option value="">Select Division</option>
-                                    <option value="Course objective and outcomes" {{ old('type') === 'file' && old('division') == 'Course objective and outcomes' ? 'selected' : '' }}>🎯 Course objective and outcomes</option>
-                                    <option value="Syllabus document" {{ old('type') === 'file' && old('division') == 'Syllabus document' ? 'selected' : '' }}>📜 Syllabus document</option>
-                                    <option value="PPTs" {{ old('type') === 'file' && old('division') == 'PPTs' ? 'selected' : '' }}>📊 PPTs</option>
-                                    <option value="Lecture notes" {{ old('type') === 'file' && old('division') == 'Lecture notes' ? 'selected' : '' }}>📝 Lecture notes</option>
-                                    <option value="Lab manual" {{ old('type') === 'file' && old('division') == 'Lab manual' ? 'selected' : '' }}>🧪 Lab manual</option>
-                                    <option value="Assigment Questions" {{ old('type') === 'file' && old('division') == 'Assigment Questions' ? 'selected' : '' }}>📋 Assigment Questions</option>
-                                    <option value="Question Bank" {{ old('type') === 'file' && old('division') == 'Question Bank' ? 'selected' : '' }}>🗂️ Question Bank</option>
-                                    <option value="Gate Questions" {{ old('type') === 'file' && old('division') == 'Gate Questions' ? 'selected' : '' }}>🎓 Gate Questions</option>
-                                    <option value="Previous Question Papers" {{ old('type') === 'file' && old('division') == 'Previous Question Papers' ? 'selected' : '' }}>📑 Previous Question Papers</option>
-                                    <option value="Videos" {{ old('type') === 'file' && old('division') == 'Videos' ? 'selected' : '' }}>🎥 Videos</option>
-                                    <option value="Additional material" {{ old('type') === 'file' && (old('division') == 'Additional material' || !old('division')) ? 'selected' : '' }}>📁 Additional material</option>
+                                    @foreach($subfolderCategories as $divKey => $divMeta)
+                                        <option value="{{ $divKey }}" {{ old('type') === 'file' && (old('division') == $divKey || (!old('division') && $divKey === 'Additional material')) ? 'selected' : '' }}>{{ $divMeta['icon'] }} {{ $divKey }}</option>
+                                    @endforeach
+                                    <option value="__create_new__">+ Create New Division...</option>
                                 </select>
+                                <div id="file-division-creator" class="hidden mt-2.5 p-3 rounded-xl bg-indigo-50/70 dark:bg-indigo-950/30 border border-indigo-200 dark:border-indigo-800/60 space-y-2">
+                                    <label class="block text-[11px] font-bold text-indigo-900 dark:text-indigo-200">New Division Name</label>
+                                    <div class="flex items-center gap-2">
+                                        <input type="text" id="file-custom-division-input" name="custom_division" maxlength="100" placeholder="e.g., Unit 1, Module 2, Workshop Day 1" class="flex-1 px-3 py-2 text-xs border border-indigo-200 dark:border-indigo-800 bg-white dark:bg-[#151B23] text-gray-900 dark:text-white rounded-lg focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+                                        <button type="button" onclick="saveCustomCourseDivision('file')" id="file-save-division-btn" class="px-3 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-lg transition-colors cursor-pointer shrink-0">Create &amp; Select</button>
+                                        <button type="button" onclick="toggleDivisionCreator('file', false)" class="px-2.5 py-2 bg-white dark:bg-[#1C2128] text-gray-600 dark:text-slate-300 border border-gray-200 dark:border-[#273244] text-xs font-semibold rounded-lg hover:bg-gray-50 cursor-pointer shrink-0">Cancel</button>
+                                    </div>
+                                    <p id="file-division-feedback" class="hidden text-[11px] font-semibold"></p>
+                                </div>
                                 @if(old('type') === 'file')
                                     @error('division') <p class="text-red-500 text-xs mt-1">{{ $message }}</p> @enderror
                                 @endif
                             </div>
+                            @if($isOneCreditCourse && $courseSteps->isNotEmpty())
+                            <div>
+                                <label class="block text-xs font-bold uppercase tracking-wider text-gray-700 dark:text-slate-300 mb-1.5">Assign to Learning Step <span class="text-gray-400 font-normal normal-case">(Optional)</span></label>
+                                <select id="file-step-select" name="one_credit_step_id" class="no-tomselect w-full px-3 py-2.5 text-xs sm:text-sm border border-gray-300 dark:border-[#273244] bg-white dark:bg-[#1C2128] text-gray-900 dark:text-white rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-all font-medium">
+                                    <option value="">-- Not assigned to a specific Step --</option>
+                                    @foreach($courseSteps as $stIdx => $stOpt)
+                                        @php $stLabel = preg_match('/^step\s*' . ($stIdx + 1) . '(?:\b|:|\s|-|—)/i', trim($stOpt->title)) ? trim($stOpt->title) : 'Step ' . ($stIdx + 1) . ': ' . trim($stOpt->title); @endphp
+                                        <option value="{{ $stOpt->id }}" {{ old('type') === 'file' && (string) old('one_credit_step_id') === (string) $stOpt->id ? 'selected' : '' }}>{{ $stLabel }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                            @endif
                             <div>
                                 <label class="block text-xs font-bold uppercase tracking-wider text-gray-700 dark:text-slate-300 mb-1.5">Document Format <span class="text-red-500">*</span></label>
                                 <select name="platform" id="file-type-select" class="w-full px-3 py-2.5 text-xs sm:text-sm border border-gray-300 dark:border-[#273244] bg-white dark:bg-[#1C2128] text-gray-900 dark:text-white rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 @error('platform') border-red-500 @enderror transition-all font-medium" required>
@@ -1540,22 +1747,29 @@
 
                     <!-- Material Division Select -->
                     <div>
-                        <label class="block text-xs font-bold uppercase tracking-wider text-gray-700 dark:text-slate-300 mb-1.5">Material Division / Section <span class="text-red-500">*</span></label>
-                        <select id="allocate-division-select" name="division" class="w-full px-3 py-2.5 text-xs sm:text-sm border border-gray-300 dark:border-[#273244] bg-white dark:bg-[#1C2128] text-gray-900 dark:text-white rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-all font-medium shadow-2xs" required>
+                        <div class="flex items-center justify-between gap-2 mb-1.5">
+                            <label class="block text-xs font-bold uppercase tracking-wider text-gray-700 dark:text-slate-300">Material Division / Section <span class="text-red-500">*</span></label>
+                            <button type="button" onclick="toggleDivisionCreator('allocate')" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 transition-colors cursor-pointer">
+                                <span>+ Create Division</span>
+                            </button>
+                        </div>
+                        <select id="allocate-division-select" name="division" onchange="handleDivisionSelectChange(this, 'allocate')" class="course-division-select w-full px-3 py-2.5 text-xs sm:text-sm border border-gray-300 dark:border-[#273244] bg-white dark:bg-[#1C2128] text-gray-900 dark:text-white rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-all font-medium shadow-2xs" required>
                             <option value="">-- Select Division --</option>
-                            <option value="Course objective and outcomes">🎯 Course objective and outcomes</option>
-                            <option value="Syllabus document">📜 Syllabus document</option>
-                            <option value="PPTs">📊 PPTs</option>
-                            <option value="Lecture notes">📝 Lecture notes</option>
-                            <option value="Lab manual">🧪 Lab manual</option>
-                            <option value="Assigment Questions">📋 Assigment Questions</option>
-                            <option value="Question Bank">🗂️ Question Bank</option>
-                            <option value="Gate Questions">🎓 Gate Questions</option>
-                            <option value="Previous Question Papers">📑 Previous Question Papers</option>
-                            <option value="Videos">🎥 Videos</option>
-                            <option value="Additional material">📁 Additional material</option>
+                            @foreach($subfolderCategories as $divKey => $divMeta)
+                                <option value="{{ $divKey }}">{{ $divMeta['icon'] }} {{ $divKey }}</option>
+                            @endforeach
+                            <option value="__create_new__">+ Create New Division...</option>
                         </select>
-                        <p class="text-[11px] text-gray-500 dark:text-slate-400 mt-1">Select which section this resource belongs to so students and faculty can find it organized properly.</p>
+                        <div id="allocate-division-creator" class="hidden mt-2.5 p-3 rounded-xl bg-indigo-50/70 dark:bg-indigo-950/30 border border-indigo-200 dark:border-indigo-800/60 space-y-2">
+                            <label class="block text-[11px] font-bold text-indigo-900 dark:text-indigo-200">New Division Name</label>
+                            <div class="flex items-center gap-2">
+                                <input type="text" id="allocate-custom-division-input" name="custom_division" maxlength="100" placeholder="e.g., Unit 1, Module 2, Workshop Day 1" class="flex-1 px-3 py-2 text-xs border border-indigo-200 dark:border-indigo-800 bg-white dark:bg-[#151B23] text-gray-900 dark:text-white rounded-lg focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+                                <button type="button" onclick="saveCustomCourseDivision('allocate')" id="allocate-save-division-btn" class="px-3 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-lg transition-colors cursor-pointer shrink-0">Create &amp; Select</button>
+                                <button type="button" onclick="toggleDivisionCreator('allocate', false)" class="px-2.5 py-2 bg-white dark:bg-[#1C2128] text-gray-600 dark:text-slate-300 border border-gray-200 dark:border-[#273244] text-xs font-semibold rounded-lg hover:bg-gray-50 cursor-pointer shrink-0">Cancel</button>
+                            </div>
+                            <p id="allocate-division-feedback" class="hidden text-[11px] font-semibold"></p>
+                        </div>
+                        <p class="text-[11px] text-gray-500 dark:text-slate-400 mt-1">Select a predefined or custom division so students and faculty can find this resource organized properly.</p>
                     </div>
 
                     <!-- Platform / Source Selection (Optional) -->
@@ -1563,6 +1777,19 @@
                         <label class="block text-xs font-bold uppercase tracking-wider text-gray-700 dark:text-slate-300 mb-1.5">Platform / Format</label>
                         <input type="text" id="allocate-platform-select" name="platform" placeholder="e.g. pdf, ppt, youtube, website" class="w-full px-3 py-2 text-xs sm:text-sm border border-gray-300 dark:border-[#273244] bg-gray-50/50 dark:bg-[#1C2128] text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-slate-500 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-all font-medium">
                     </div>
+
+                    @if($isOneCreditCourse && $courseSteps->isNotEmpty())
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-gray-700 dark:text-slate-300 mb-1.5">Learning Step Assignment</label>
+                        <select id="allocate-step-select" name="one_credit_step_id" class="no-tomselect w-full px-3 py-2.5 text-xs sm:text-sm border border-gray-300 dark:border-[#273244] bg-white dark:bg-[#1C2128] text-gray-900 dark:text-white rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-all font-medium shadow-2xs">
+                            <option value="">-- Not assigned to a specific Step --</option>
+                            @foreach($courseSteps as $stIdx => $stOpt)
+                                @php $stLabel = preg_match('/^step\s*' . ($stIdx + 1) . '(?:\b|:|\s|-|—)/i', trim($stOpt->title)) ? trim($stOpt->title) : 'Step ' . ($stIdx + 1) . ': ' . trim($stOpt->title); @endphp
+                                <option value="{{ $stOpt->id }}">{{ $stLabel }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    @endif
 
                     <div class="pt-4 border-t border-gray-100 dark:border-[#273244] flex items-center justify-end gap-2.5">
                         <button type="button" onclick="closeAllocateDivisionModal()" class="px-4 py-2.5 text-xs sm:text-sm font-semibold text-gray-700 dark:text-slate-300 bg-white dark:bg-[#1C2128] border border-gray-300 dark:border-[#273244] rounded-xl hover:bg-gray-50 dark:hover:bg-[#273244] focus:outline-none transition-colors cursor-pointer">Cancel</button>
@@ -1577,6 +1804,136 @@
     </div>
 
     <script>
+        // Custom Division Creator (Shared across Link, File, and Allocate modals)
+        window.addDivisionOptionToAllSelects = function(divisionName) {
+            if (!divisionName) return;
+            document.querySelectorAll('.course-division-select').forEach(sel => {
+                const exists = Array.from(sel.options).some(opt => opt.value.toLowerCase() === divisionName.toLowerCase());
+                if (!exists) {
+                    const opt = document.createElement('option');
+                    opt.value = divisionName;
+                    opt.textContent = '📂 ' + divisionName;
+                    const createNewOpt = Array.from(sel.options).find(o => o.value === '__create_new__');
+                    if (createNewOpt) {
+                        sel.insertBefore(opt, createNewOpt);
+                    } else {
+                        sel.appendChild(opt);
+                    }
+                }
+            });
+        };
+
+        window.toggleDivisionCreator = function(scope, forceShow = null) {
+            const box = document.getElementById(scope + '-division-creator');
+            const input = document.getElementById(scope + '-custom-division-input');
+            const select = document.getElementById(scope + '-division-select');
+            const feedback = document.getElementById(scope + '-division-feedback');
+            if (!box || !input || !select) return;
+
+            const shouldShow = forceShow !== null ? forceShow : box.classList.contains('hidden');
+            if (shouldShow) {
+                box.dataset.prevValue = select.value && select.value !== '__create_new__' ? select.value : '';
+                box.classList.remove('hidden');
+                if (feedback) {
+                    feedback.classList.add('hidden');
+                    feedback.textContent = '';
+                }
+                setTimeout(() => input.focus(), 40);
+            } else {
+                box.classList.add('hidden');
+                input.required = false;
+                if (select.value === '__create_new__') {
+                    select.value = box.dataset.prevValue || '';
+                }
+            }
+        };
+
+        window.handleDivisionSelectChange = function(selectEl, scope) {
+            const box = document.getElementById(scope + '-division-creator');
+            const input = document.getElementById(scope + '-custom-division-input');
+            if (selectEl.value === '__create_new__') {
+                window.toggleDivisionCreator(scope, true);
+                if (input) input.required = true;
+            } else if (box && !box.classList.contains('hidden')) {
+                box.dataset.prevValue = selectEl.value;
+                box.classList.add('hidden');
+                if (input) input.required = false;
+            }
+        };
+
+        window.saveCustomCourseDivision = async function(scope) {
+            const input = document.getElementById(scope + '-custom-division-input');
+            const select = document.getElementById(scope + '-division-select');
+            const btn = document.getElementById(scope + '-save-division-btn');
+            const feedback = document.getElementById(scope + '-division-feedback');
+            const box = document.getElementById(scope + '-division-creator');
+            if (!input || !select || !btn) return;
+
+            const name = input.value.trim();
+            if (!name) {
+                if (feedback) {
+                    feedback.textContent = 'Please enter a division name.';
+                    feedback.className = 'text-[11px] font-semibold text-rose-600';
+                    feedback.classList.remove('hidden');
+                }
+                input.focus();
+                return;
+            }
+
+            const origText = btn.innerText;
+            btn.disabled = true;
+            btn.innerText = 'Saving...';
+
+            try {
+                const res = await fetch(@json($divisionStoreRoute), {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json',
+                        'X-CSRF-TOKEN': @json(csrf_token()),
+                    },
+                    body: JSON.stringify({ name }),
+                });
+
+                const data = await res.json();
+                if (!res.ok || !data.success) {
+                    throw new Error(data.message || 'Unable to create division.');
+                }
+
+                window.addDivisionOptionToAllSelects(data.name);
+                select.value = data.name;
+                input.value = '';
+                input.required = false;
+                if (box) box.dataset.prevValue = data.name;
+                if (feedback) {
+                    feedback.textContent = data.message || `Division "${data.name}" created and selected.`;
+                    feedback.className = 'text-[11px] font-semibold text-emerald-700 dark:text-emerald-300';
+                    feedback.classList.remove('hidden');
+                }
+                setTimeout(() => {
+                    if (box) box.classList.add('hidden');
+                }, 900);
+            } catch (err) {
+                if (feedback) {
+                    feedback.textContent = err.message || 'Failed to create division.';
+                    feedback.className = 'text-[11px] font-semibold text-rose-600';
+                    feedback.classList.remove('hidden');
+                }
+            } finally {
+                btn.disabled = false;
+                btn.innerText = origText;
+            }
+        };
+
+        ['link', 'file', 'allocate'].forEach(scope => {
+            document.getElementById(scope + '-custom-division-input')?.addEventListener('keydown', function(e) {
+                if (e.key === 'Enter') {
+                    e.preventDefault();
+                    window.saveCustomCourseDivision(scope);
+                }
+            });
+        });
+
         // Allocate Division Modal Open / Close Handlers
         window.openAllocateDivisionModal = function(data) {
             const modal = document.getElementById('allocateDivisionModal');
@@ -1584,6 +1941,7 @@
             const titleInput = document.getElementById('allocate-title-input');
             const divisionSelect = document.getElementById('allocate-division-select');
             const platformInput = document.getElementById('allocate-platform-select');
+            const stepSelect = document.getElementById('allocate-step-select');
             const idInput = document.getElementById('allocate-material-id');
             const subtitleEl = document.getElementById('allocate-material-subtitle');
 
@@ -1594,8 +1952,13 @@
             }
             if (idInput && data.id) idInput.value = data.id;
             if (titleInput && data.title) titleInput.value = data.title;
-            if (divisionSelect && data.division) divisionSelect.value = data.division;
+            window.toggleDivisionCreator('allocate', false);
+            if (divisionSelect && data.division) {
+                window.addDivisionOptionToAllSelects(data.division);
+                divisionSelect.value = data.division;
+            }
             if (platformInput) platformInput.value = data.platform || '';
+            if (stepSelect) stepSelect.value = data.step_id ? String(data.step_id) : '';
             if (subtitleEl) {
                 subtitleEl.textContent = `Type: ${(data.type || 'Material').toUpperCase()} • Format: ${data.platform || 'Standard'}`;
             }
@@ -1631,9 +1994,28 @@
         });
 
         // Manage Materials Modal Open / Close Handlers
-        window.openManageMaterialsModal = function() {
+        window.openManageMaterialsModal = function(initialTab = null, preselectedStepId = null, returnToStructure = false, stepLabel = null) {
             const modal = document.getElementById('manageMaterialsModal');
+            const titleEl = document.getElementById('manageMaterialsModalTitle');
             if (modal) {
+                if (initialTab === 'file') {
+                    document.getElementById('tab-file-btn')?.click();
+                } else if (initialTab === 'link') {
+                    document.getElementById('tab-link-btn')?.click();
+                }
+                const stepVal = preselectedStepId ? String(preselectedStepId) : '';
+                const linkStepSel = document.getElementById('link-step-select');
+                const fileStepSel = document.getElementById('file-step-select');
+                if (linkStepSel) linkStepSel.value = stepVal;
+                if (fileStepSel) fileStepSel.value = stepVal;
+                document.querySelectorAll('.material-return-tab').forEach(inp => {
+                    inp.value = returnToStructure ? 'structure' : '';
+                });
+                if (titleEl) {
+                    titleEl.textContent = (preselectedStepId && stepLabel)
+                        ? `Add Content to ${stepLabel}`
+                        : 'Manage Course Materials';
+                }
                 modal.classList.remove('hidden');
                 document.body.classList.add('overflow-hidden');
             }
@@ -1671,17 +2053,19 @@
             if (window.openPwdModal) window.openPwdModal();
         @endif
 
-        // Cooperative Tab Switcher (Materials, Assignments, Overview)
+        // Cooperative Tab Switcher (Materials, Assignments, Structure, Overview)
         window.switchCourseTab = function(tabKey) {
             const panels = {
                 materials: document.getElementById('course-panel-materials'),
                 assignments: document.getElementById('course-panel-assignments'),
+                structure: document.getElementById('course-panel-structure'),
                 overview: document.getElementById('course-panel-overview')
             };
 
             const metricCards = {
                 materials: document.getElementById('metric-card-materials'),
                 assignments: document.getElementById('metric-card-assignments'),
+                structure: document.getElementById('metric-card-structure'),
                 overview: document.getElementById('metric-card-overview')
             };
 
@@ -2509,6 +2893,8 @@
 
             if (targetTab === 'assignments') {
                 window.switchCourseTab('assignments');
+            } else if (targetTab === 'structure' && document.getElementById('course-panel-structure')) {
+                window.switchCourseTab('structure');
             } else if (targetTab === 'overview' || targetTab === 'students') {
                 window.switchCourseTab('overview');
             } else {
@@ -2518,10 +2904,235 @@
 
         window.addEventListener('hashchange', function() {
             const hash = window.location.hash.replace('#', '');
-            if (hash === 'assignments' || hash === 'overview' || hash === 'materials') {
+            if (hash === 'assignments' || hash === 'overview' || hash === 'materials' || (hash === 'structure' && document.getElementById('course-panel-structure'))) {
                 window.switchCourseTab(hash);
             }
         });
     </script>
+
+    @if($isOneCreditCourse)
+    @php
+        $divisionStepOwners = [];
+        $materialStepOwners = [];
+        foreach ($courseSteps as $sIdx => $sItem) {
+            foreach ($sItem->divisions as $sDiv) {
+                $divisionStepOwners[mb_strtolower($sDiv->division_name)] = ['step_id' => $sItem->id, 'step_num' => $sIdx + 1, 'title' => $sItem->title];
+            }
+            foreach ($sItem->materials as $sMat) {
+                $materialStepOwners[(int) $sMat->id] = ['step_id' => $sItem->id, 'step_num' => $sIdx + 1, 'title' => $sItem->title];
+            }
+        }
+        $assignmentStepOwners = [];
+        foreach ($courseSteps as $sIdx => $sItem) {
+            foreach ($sItem->assignments as $sAssign) {
+                $assignmentStepOwners[$sAssign->id] = ['step_id' => $sItem->id, 'step_num' => $sIdx + 1, 'title' => $sItem->title];
+            }
+        }
+    @endphp
+    <!-- Create / Edit Course Structure Step Modal -->
+    <div id="stepStructureModal" class="fixed inset-0 z-[120] hidden flex items-center justify-center bg-gray-900/70 backdrop-blur-sm p-4 overflow-y-auto" role="dialog" aria-modal="true">
+        <div class="bg-white dark:bg-[#151B23] rounded-2xl shadow-2xl w-full max-w-2xl overflow-hidden border border-gray-100 dark:border-[#273244] my-8">
+            <div class="px-6 py-4 border-b border-gray-100 dark:border-[#273244] bg-slate-50/80 dark:bg-[#1C2128] flex justify-between items-center">
+                <div>
+                    <h3 id="stepStructureModalTitle" class="text-base font-extrabold text-gray-900 dark:text-white">Add Learning Step</h3>
+                    <p class="text-xs text-gray-500 dark:text-slate-400">Edit the step title and manage materials &amp; assessments inside this step.</p>
+                </div>
+                <button type="button" onclick="closeStepStructureModal()" class="w-8 h-8 rounded-lg text-gray-400 hover:text-gray-600 hover:bg-gray-100 flex items-center justify-center cursor-pointer">&times;</button>
+            </div>
+            <form id="stepStructureForm" method="POST" action="{{ route('staff.one_credit_courses.steps.store', $course->id) }}">
+                @csrf
+                <input type="hidden" name="_method" id="stepFormMethod" value="POST">
+                <div class="p-6 space-y-5 max-h-[75vh] overflow-y-auto">
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-gray-700 dark:text-slate-300 mb-1.5">Step Title <span class="text-red-500">*</span></label>
+                        <input type="text" id="step-title-input" name="title" placeholder="e.g., Step 1: Modules 1 & 2" required class="w-full px-3 py-2.5 text-sm border border-gray-300 dark:border-[#273244] bg-white dark:bg-[#1C2128] text-gray-900 dark:text-white rounded-xl focus:ring-2 focus:ring-indigo-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-gray-700 dark:text-slate-300 mb-2">Content in This Step (Study Materials)</label>
+                        @if($materials->isEmpty())
+                            <p class="text-xs text-gray-400 italic p-3 rounded-xl bg-gray-50 dark:bg-[#1C2128] border border-gray-200 dark:border-[#273244]">No study materials uploaded yet. Upload PPTs, PDFs, Lab Manuals, or Links first.</p>
+                        @else
+                            <div id="step-mats-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-56 overflow-y-auto p-3 rounded-xl bg-gray-50/70 dark:bg-[#1C2128] border border-gray-200 dark:border-[#273244]">
+                                @foreach($materials as $mOpt)
+                                    @php $mOwner = $materialStepOwners[(int) $mOpt->id] ?? null; @endphp
+                                    <label class="step-mat-card flex items-start gap-2.5 p-2.5 rounded-xl bg-white dark:bg-[#151B23] border border-gray-200/80 dark:border-[#273244] cursor-pointer hover:border-indigo-300 transition-colors">
+                                        <input type="checkbox" name="material_ids[]" value="{{ $mOpt->id }}" class="step-mat-checkbox mt-0.5 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500">
+                                        <span class="min-w-0 flex-1">
+                                            @php
+                                                $divBadgeIcon = $subfolderCategories[$mOpt->effective_division]['icon'] ?? '📂';
+                                            @endphp
+                                            <span class="block text-xs font-bold text-gray-800 dark:text-slate-200 truncate">{{ $mOpt->title }}</span>
+                                            <span class="mt-1 flex items-center gap-1.5 flex-wrap">
+                                                <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-slate-100 dark:bg-[#273244] text-slate-700 dark:text-slate-300 uppercase">
+                                                    {{ $mOpt->platform ?: $mOpt->type }}
+                                                </span>
+                                                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold bg-indigo-100/80 dark:bg-indigo-950/70 text-indigo-800 dark:text-indigo-200 border border-indigo-200 dark:border-indigo-800/60">
+                                                    <span>{{ $divBadgeIcon }}</span>
+                                                    <span>{{ $mOpt->effective_division }}</span>
+                                                </span>
+                                            </span>
+                                            <span class="step-mat-status {{ $mOwner ? 'block' : 'hidden' }} text-[10px] font-semibold mt-0.5 text-indigo-600"
+                                                data-owner-step-id="{{ $mOwner ? $mOwner['step_id'] : '' }}"
+                                                data-owner-step-num="{{ $mOwner ? $mOwner['step_num'] : '' }}">
+                                                {{ $mOwner ? ('In Step ' . $mOwner['step_num']) : '' }}
+                                            </span>
+                                        </span>
+                                    </label>
+                                @endforeach
+                                <p id="step-mats-empty-notice" class="hidden sm:col-span-2 text-xs text-gray-400 italic py-2 text-center">No study materials assigned to this step yet.</p>
+                            </div>
+                        @endif
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-gray-700 dark:text-slate-300 mb-2">Assessment(s) in This Step</label>
+                        @if($assignments->isEmpty())
+                            <p class="text-xs text-gray-400 italic p-3 rounded-xl bg-gray-50 border border-gray-200">No assessments created in this course yet. You can create assessments and attach them later.</p>
+                        @else
+                            <div id="step-assigns-grid" class="space-y-2 max-h-44 overflow-y-auto p-3 rounded-xl bg-gray-50 dark:bg-[#1C2128] border border-gray-200 dark:border-[#273244]">
+                                @foreach($assignments as $assignOpt)
+                                    @php $assignOwner = $assignmentStepOwners[$assignOpt->id] ?? null; @endphp
+                                    <label class="step-assign-card flex items-start gap-2.5 p-2.5 rounded-xl bg-white dark:bg-[#151B23] border border-gray-200/80 dark:border-[#273244] text-xs cursor-pointer hover:border-purple-300 transition-colors">
+                                        <input type="checkbox" name="assignment_ids[]" value="{{ $assignOpt->id }}" class="step-assign-checkbox mt-0.5 rounded border-gray-300 text-purple-600 focus:ring-purple-500">
+                                        <div class="min-w-0 flex-1">
+                                            <div class="font-bold text-gray-900 dark:text-white truncate">{{ $assignOpt->title }}</div>
+                                            <div class="step-assign-status {{ $assignOwner ? 'block' : 'hidden' }} text-[10px] font-semibold mt-0.5 text-amber-700 dark:text-amber-400"
+                                                data-owner-step-id="{{ $assignOwner ? $assignOwner['step_id'] : '' }}"
+                                                data-owner-step-num="{{ $assignOwner ? $assignOwner['step_num'] : '' }}">
+                                                {{ $assignOwner ? ('In Step ' . $assignOwner['step_num']) : '' }}
+                                            </div>
+                                        </div>
+                                    </label>
+                                @endforeach
+                                <p id="step-assigns-empty-notice" class="hidden text-xs text-gray-400 italic py-2 text-center">No assessments assigned to this step yet.</p>
+                            </div>
+                        @endif
+                    </div>
+                </div>
+                <div class="px-6 py-4 border-t border-gray-100 dark:border-[#273244] bg-gray-50/70 dark:bg-[#1C2128] flex justify-end gap-2.5">
+                    <button type="button" onclick="closeStepStructureModal()" class="px-4 py-2 text-xs font-semibold text-gray-700 dark:text-slate-300 bg-white dark:bg-[#151B23] border border-gray-300 dark:border-[#273244] rounded-xl cursor-pointer">Cancel</button>
+                    <button type="submit" class="px-5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-xl shadow-xs cursor-pointer">Save Step Structure</button>
+                </div>
+            </form>
+        </div>
+    </div>
+    <script>
+        window.currentEditingStepId = null;
+
+        window.refreshStepModalItemBadges = function() {
+            const activeStepId = window.currentEditingStepId ? String(window.currentEditingStepId) : null;
+
+            const syncCardGroup = function(cardSel, chkSel, statusSel, checkedClasses, emptyNoticeId, baseClass) {
+                let visibleCount = 0;
+                const isEditing = activeStepId !== null;
+                document.querySelectorAll(cardSel).forEach(card => {
+                    const chk = card.querySelector(chkSel);
+                    const badge = card.querySelector(statusSel);
+                    const ownerId = badge?.getAttribute('data-owner-step-id') || '';
+                    const shouldHide = isEditing ? (ownerId !== activeStepId) : (ownerId !== '');
+
+                    if (shouldHide) {
+                        card.classList.add('hidden');
+                        if (chk) chk.checked = false;
+                        return;
+                    }
+
+                    card.classList.remove('hidden');
+                    visibleCount++;
+
+                    if (chk && chk.checked) {
+                        card.classList.add(...checkedClasses);
+                        if (badge) {
+                            badge.textContent = '✓ In this Step';
+                            badge.className = `${baseClass} block font-bold mt-0.5 text-emerald-700 dark:text-emerald-400`;
+                        }
+                    } else {
+                        card.classList.remove(...checkedClasses);
+                        if (badge) {
+                            if (ownerId === activeStepId && activeStepId !== null) {
+                                badge.textContent = 'Unchecked (will be removed on save)';
+                                badge.className = `${baseClass} block font-semibold mt-0.5 text-gray-400`;
+                            } else {
+                                badge.textContent = '';
+                                badge.className = `${baseClass} hidden`;
+                            }
+                        }
+                    }
+                });
+
+                const emptyEl = document.getElementById(emptyNoticeId);
+                if (emptyEl) emptyEl.classList.toggle('hidden', visibleCount > 0);
+            };
+
+            syncCardGroup(
+                '.step-mat-card',
+                '.step-mat-checkbox',
+                '.step-mat-status',
+                ['border-indigo-300', 'bg-indigo-50/30'],
+                'step-mats-empty-notice',
+                'step-mat-status text-[10px]'
+            );
+
+            syncCardGroup(
+                '.step-assign-card',
+                '.step-assign-checkbox',
+                '.step-assign-status',
+                ['border-purple-300', 'bg-purple-50/30'],
+                'step-assigns-empty-notice',
+                'step-assign-status text-[10px]'
+            );
+        };
+
+        document.querySelectorAll('.step-mat-checkbox, .step-assign-checkbox').forEach(chk => {
+            chk.addEventListener('change', window.refreshStepModalItemBadges);
+        });
+
+        window.openStepStructureModal = function(stepData = null) {
+            const modal = document.getElementById('stepStructureModal');
+            const form = document.getElementById('stepStructureForm');
+            const methodInput = document.getElementById('stepFormMethod');
+            const titleEl = document.getElementById('stepStructureModalTitle');
+            const titleInput = document.getElementById('step-title-input');
+            if (!modal || !form) return;
+
+            document.querySelectorAll('.step-mat-checkbox').forEach(chk => { chk.checked = false; });
+            document.querySelectorAll('.step-assign-checkbox').forEach(chk => { chk.checked = false; });
+
+            if (stepData) {
+                window.currentEditingStepId = stepData.id || null;
+                titleEl.textContent = 'Edit Learning Step';
+                form.action = stepData.updateUrl;
+                methodInput.value = 'PUT';
+                titleInput.value = stepData.title || '';
+                const matSet = new Set((stepData.material_ids || []).map(id => String(id)));
+                document.querySelectorAll('.step-mat-checkbox').forEach(chk => {
+                    if (matSet.has(String(chk.value))) chk.checked = true;
+                });
+                const assignSet = new Set((stepData.assignment_ids || []).map(id => String(id)));
+                document.querySelectorAll('.step-assign-checkbox').forEach(chk => {
+                    if (assignSet.has(String(chk.value))) chk.checked = true;
+                });
+            } else {
+                window.currentEditingStepId = null;
+                titleEl.textContent = 'Add Learning Step';
+                form.action = @json(route('staff.one_credit_courses.steps.store', $course->id));
+                methodInput.value = 'POST';
+                titleInput.value = 'Step {{ $courseSteps->count() + 1 }}';
+            }
+
+            window.refreshStepModalItemBadges();
+            modal.classList.remove('hidden');
+            document.body.classList.add('overflow-hidden');
+            setTimeout(() => titleInput.focus(), 40);
+        };
+
+        window.closeStepStructureModal = function() {
+            const modal = document.getElementById('stepStructureModal');
+            if (modal) {
+                modal.classList.add('hidden');
+                document.body.classList.remove('overflow-hidden');
+            }
+        };
+    </script>
+    @endif
 </body>
 </html>

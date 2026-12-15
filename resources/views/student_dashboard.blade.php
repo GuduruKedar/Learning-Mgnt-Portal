@@ -205,7 +205,7 @@
                                         </td>
                                         <td class="px-6 py-4 text-right sm:text-left whitespace-nowrap">
                                             <a href="{{ $isOccCourse ? route('student.one_credit_courses.materials', $course->id) : route('student.courses.materials', $course->id) }}" class="btn-theme-ghost inline-flex items-center text-xs font-bold px-3 py-1.5 rounded-xl transition-all">
-                                                View Materials &rarr;
+                                                {{ $isOccCourse ? 'Open Steps →' : 'View Materials →' }}
                                             </a>
                                         </td>
                                     </tr>

@@ -76,9 +76,26 @@ class OneCreditCourse extends Model
         return $this->hasMany(CourseMaterial::class, 'one_credit_course_id');
     }
 
+    public function divisions()
+    {
+        return $this->hasMany(CourseDivision::class, 'one_credit_course_id')->orderBy('name');
+    }
+
     public function assignments()
     {
         return $this->hasMany(Assignment::class, 'one_credit_course_id');
+    }
+
+    public function steps()
+    {
+        return $this->hasMany(OneCreditCourseStep::class, 'one_credit_course_id')
+            ->orderBy('step_order')
+            ->orderBy('id');
+    }
+
+    public function stepDivisions()
+    {
+        return $this->hasMany(OneCreditCourseStepDivision::class, 'one_credit_course_id');
     }
 
     protected static function booted()

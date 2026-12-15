@@ -33,8 +33,13 @@ Route::middleware('auth')->group(function () {
     Route::middleware('role:sta,admin,sa')->group(function () {
         Route::get('/staff/courses/{course}', [\App\Http\Controllers\CourseMaterialController::class, 'index'])->name('staff.courses.materials');
         Route::post('/staff/courses/{course}/materials', [\App\Http\Controllers\CourseMaterialController::class, 'store'])->name('staff.courses.materials.store');
+        Route::post('/staff/courses/{course}/divisions', [\App\Http\Controllers\CourseMaterialController::class, 'storeDivision'])->name('staff.courses.divisions.store');
         Route::get('/staff/one-credit-courses/{course}', [\App\Http\Controllers\CourseMaterialController::class, 'oneCreditCourseHub'])->name('staff.one_credit_courses.materials');
         Route::post('/staff/one-credit-courses/{course}/materials', [\App\Http\Controllers\CourseMaterialController::class, 'storeOneCreditMaterial'])->name('staff.one_credit_courses.materials.store');
+        Route::post('/staff/one-credit-courses/{course}/divisions', [\App\Http\Controllers\CourseMaterialController::class, 'storeOneCreditDivision'])->name('staff.one_credit_courses.divisions.store');
+        Route::post('/staff/one-credit-courses/{course}/steps', [\App\Http\Controllers\CourseMaterialController::class, 'storeOneCreditStep'])->name('staff.one_credit_courses.steps.store');
+        Route::put('/staff/one-credit-courses/{course}/steps/{step}', [\App\Http\Controllers\CourseMaterialController::class, 'updateOneCreditStep'])->name('staff.one_credit_courses.steps.update');
+        Route::delete('/staff/one-credit-courses/{course}/steps/{step}', [\App\Http\Controllers\CourseMaterialController::class, 'destroyOneCreditStep'])->name('staff.one_credit_courses.steps.destroy');
         Route::post('/staff/materials/analyze-url', [\App\Http\Controllers\CourseMaterialController::class, 'analyzeUrlApi'])->name('staff.materials.analyze_url');
         Route::put('/staff/materials/{material}', [\App\Http\Controllers\CourseMaterialController::class, 'update'])->name('staff.courses.materials.update');
         Route::delete('/staff/materials/{material}', [\App\Http\Controllers\CourseMaterialController::class, 'destroy'])->name('staff.courses.materials.destroy');

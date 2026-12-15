@@ -25,6 +25,14 @@
         <!-- Main Scrollable Content -->
         <main class="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8 bg-gray-50">
             <div class="max-w-7xl mx-auto space-y-6">
+
+                <!-- Back Navigation -->
+                <nav class="flex items-center gap-2 text-xs font-semibold text-gray-500 flex-wrap">
+                    <a href="{{ route('dashboard') }}" class="inline-flex items-center gap-1.5 text-indigo-600 hover:text-indigo-800 bg-white px-3.5 py-1.5 rounded-lg border border-gray-200 shadow-2xs hover:shadow transition-all">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"></path></svg>
+                        <span>Back to Dashboard</span>
+                    </a>
+                </nav>
                 
                 <!-- Page Header with Summary Stats -->
                 <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
@@ -88,140 +96,7 @@
                 <div id="section-materials" role="tabpanel" aria-labelledby="tab-btn-materials" class="space-y-6">
                     
                     @php
-                        $subfolderCategories = [
-                            'Course objective and outcomes' => [
-                                'name' => 'Course Objectives & Outcomes (CO / PO)',
-                                'badge' => 'Course Objectives',
-                                'short_name' => 'Course Objectives & Outcomes',
-                                'description' => 'Course educational goals, course outcomes (COs), program outcomes (POs), and learning taxonomies',
-                                'color' => 'purple',
-                                'border_accent' => 'border-purple-200/90',
-                                'header_gradient' => 'from-purple-50/90 via-purple-50/40 to-white',
-                                'icon_bg' => 'bg-purple-100 text-purple-700 border border-purple-200',
-                                'badge_class' => 'bg-purple-100 text-purple-800 border-purple-200',
-                                'icon' => '🎯',
-                            ],
-                            'Syllabus document' => [
-                                'name' => 'Syllabus Document',
-                                'badge' => 'Syllabus',
-                                'short_name' => 'Syllabus Document',
-                                'description' => 'Official curriculum breakdown, lecture schedule, evaluation schemes, and textbook references',
-                                'color' => 'blue',
-                                'border_accent' => 'border-blue-200/90',
-                                'header_gradient' => 'from-blue-50/90 via-blue-50/40 to-white',
-                                'icon_bg' => 'bg-blue-100 text-blue-700 border border-blue-200',
-                                'badge_class' => 'bg-blue-100 text-blue-800 border-blue-200',
-                                'icon' => '📜',
-                            ],
-                            'PPTs' => [
-                                'name' => 'PowerPoint Presentations (PPTs)',
-                                'badge' => 'PPTs / Slides',
-                                'short_name' => 'PPTs',
-                                'description' => 'Lecture slide decks, interactive visual presentations, and module slides',
-                                'color' => 'amber',
-                                'border_accent' => 'border-amber-200/90',
-                                'header_gradient' => 'from-amber-50/90 via-amber-50/40 to-white',
-                                'icon_bg' => 'bg-amber-100 text-amber-700 border border-amber-200',
-                                'badge_class' => 'bg-amber-100 text-amber-800 border-amber-200',
-                                'icon' => '📊',
-                            ],
-                            'Lecture notes' => [
-                                'name' => 'Lecture Notes & Study Material',
-                                'badge' => 'Lecture Notes',
-                                'short_name' => 'Lecture Notes',
-                                'description' => 'Comprehensive class reading notes, module summaries, and study handouts',
-                                'color' => 'emerald',
-                                'border_accent' => 'border-emerald-200/90',
-                                'header_gradient' => 'from-emerald-50/90 via-emerald-50/40 to-white',
-                                'icon_bg' => 'bg-emerald-100 text-emerald-700 border border-emerald-200',
-                                'badge_class' => 'bg-emerald-100 text-emerald-800 border-emerald-200',
-                                'icon' => '📝',
-                            ],
-                            'Lab manual' => [
-                                'name' => 'Lab Manual & Practical Guides',
-                                'badge' => 'Lab Manual',
-                                'short_name' => 'Lab Manual',
-                                'description' => 'Laboratory instructions, experiment procedures, code guides, and viva reference sheets',
-                                'color' => 'teal',
-                                'border_accent' => 'border-teal-200/90',
-                                'header_gradient' => 'from-teal-50/90 via-teal-50/40 to-white',
-                                'icon_bg' => 'bg-teal-100 text-teal-700 border border-teal-200',
-                                'badge_class' => 'bg-teal-100 text-teal-800 border-teal-200',
-                                'icon' => '🧪',
-                            ],
-                            'Assigment Questions' => [
-                                'name' => 'Assignment Questions',
-                                'badge' => 'Assignment Questions',
-                                'short_name' => 'Assigment Questions',
-                                'description' => 'Homework tasks, practice assignments, problem sets, and case study briefs',
-                                'color' => 'indigo',
-                                'border_accent' => 'border-indigo-200/90',
-                                'header_gradient' => 'from-indigo-50/90 via-indigo-50/40 to-white',
-                                'icon_bg' => 'bg-indigo-100 text-indigo-700 border border-indigo-200',
-                                'badge_class' => 'bg-indigo-100 text-indigo-800 border-indigo-200',
-                                'icon' => '📋',
-                            ],
-                            'Question Bank' => [
-                                'name' => 'Question Bank & Solved Problems',
-                                'badge' => 'Question Bank',
-                                'short_name' => 'Question Bank',
-                                'description' => 'Unit-wise question pools, model answers, 2-mark & 16-mark compilations',
-                                'color' => 'violet',
-                                'border_accent' => 'border-violet-200/90',
-                                'header_gradient' => 'from-violet-50/90 via-violet-50/40 to-white',
-                                'icon_bg' => 'bg-violet-100 text-violet-700 border border-violet-200',
-                                'badge_class' => 'bg-violet-100 text-violet-800 border-violet-200',
-                                'icon' => '🗂️',
-                            ],
-                            'Gate Questions' => [
-                                'name' => 'GATE Questions & Competitive Prep',
-                                'badge' => 'GATE Questions',
-                                'short_name' => 'Gate Questions',
-                                'description' => 'GATE examination previous year questions, solutions, and competitive mock drills',
-                                'color' => 'orange',
-                                'border_accent' => 'border-orange-200/90',
-                                'header_gradient' => 'from-orange-50/90 via-orange-50/40 to-white',
-                                'icon_bg' => 'bg-orange-100 text-orange-700 border border-orange-200',
-                                'badge_class' => 'bg-orange-100 text-orange-800 border-orange-200',
-                                'icon' => '🎓',
-                            ],
-                            'Previous Question Papers' => [
-                                'name' => 'Previous Question Papers (QP)',
-                                'badge' => 'Previous Question Papers',
-                                'short_name' => 'Previous Question Papers',
-                                'description' => 'University semester end examination papers, mid-term tests, and archival papers',
-                                'color' => 'cyan',
-                                'border_accent' => 'border-cyan-200/90',
-                                'header_gradient' => 'from-cyan-50/90 via-cyan-50/40 to-white',
-                                'icon_bg' => 'bg-cyan-100 text-cyan-700 border border-cyan-200',
-                                'badge_class' => 'bg-cyan-100 text-cyan-800 border-cyan-200',
-                                'icon' => '📑',
-                            ],
-                            'Videos' => [
-                                'name' => 'Recorded Lectures & Videos',
-                                'badge' => 'Videos',
-                                'short_name' => 'Videos',
-                                'description' => 'Video recordings, YouTube playlist links, webinar clips, and visual demonstrations',
-                                'color' => 'red',
-                                'border_accent' => 'border-red-200/90',
-                                'header_gradient' => 'from-red-50/90 via-red-50/40 to-white',
-                                'icon_bg' => 'bg-red-100 text-red-700 border border-red-200',
-                                'badge_class' => 'bg-red-100 text-red-800 border-red-200',
-                                'icon' => '🎥',
-                            ],
-                            'Additional material' => [
-                                'name' => 'Additional Material & References',
-                                'badge' => 'Additional Material',
-                                'short_name' => 'Additional material',
-                                'description' => 'Supplementary reference documents, spreadsheets, external web links, and extra materials',
-                                'color' => 'slate',
-                                'border_accent' => 'border-slate-200/90',
-                                'header_gradient' => 'from-slate-50/90 via-slate-50/40 to-white',
-                                'icon_bg' => 'bg-slate-100 text-slate-700 border border-slate-200',
-                                'badge_class' => 'bg-slate-100 text-slate-800 border-slate-200',
-                                'icon' => '📁',
-                            ],
-                        ];
+                        $subfolderCategories = \App\Models\CourseMaterial::buildDivisionCategories($allMaterials ?? collect(), $customDivisions ?? collect());
 
                         $groupedAllMats = [];
                         foreach ($subfolderCategories as $k => $c) {
@@ -1438,7 +1313,25 @@
             }
             if (idInput && data.id) idInput.value = data.id;
             if (titleInput && data.title) titleInput.value = data.title;
-            if (divisionSelect && data.division) divisionSelect.value = data.division;
+            if (divisionSelect && data.division) {
+                const hasOpt = Array.from(divisionSelect.options).some(o => o.value.toLowerCase() === data.division.toLowerCase());
+                if (!hasOpt) {
+                    const opt = document.createElement('option');
+                    opt.value = data.division;
+                    opt.textContent = '📂 ' + data.division;
+                    const createNewOpt = Array.from(divisionSelect.options).find(o => o.value === '__create_new__');
+                    if (createNewOpt) divisionSelect.insertBefore(opt, createNewOpt);
+                    else divisionSelect.appendChild(opt);
+                }
+                divisionSelect.value = data.division;
+            }
+            const customWrap = document.getElementById('mycourses-allocate-custom-wrap');
+            const customInput = document.getElementById('mycourses-allocate-custom-input');
+            if (customWrap) customWrap.classList.add('hidden');
+            if (customInput) {
+                customInput.value = '';
+                customInput.required = false;
+            }
             if (platformInput) platformInput.value = data.platform || '';
             if (subtitleEl) {
                 subtitleEl.textContent = `Type: ${(data.type || 'Material').toUpperCase()} • Format: ${data.platform || 'Standard'}`;
@@ -1513,21 +1406,22 @@
 
                     <!-- Material Division Select -->
                     <div>
-                        <label class="block text-xs font-bold uppercase tracking-wider text-gray-700 mb-1.5">Material Division / Section <span class="text-red-500">*</span></label>
-                        <select id="allocate-division-select" name="division" class="w-full px-3 py-2.5 text-xs sm:text-sm border border-gray-300 bg-white rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-all font-medium text-gray-800 shadow-2xs" required>
+                        <div class="flex items-center justify-between gap-2 mb-1.5">
+                            <label class="block text-xs font-bold uppercase tracking-wider text-gray-700">Material Division / Section <span class="text-red-500">*</span></label>
+                            <button type="button" onclick="const w=document.getElementById('mycourses-allocate-custom-wrap'),i=document.getElementById('mycourses-allocate-custom-input'),s=document.getElementById('allocate-division-select'); if(w&&i&&s){ w.classList.toggle('hidden'); if(!w.classList.contains('hidden')){ s.value='__create_new__'; i.required=true; i.focus(); } else { i.required=false; if(s.value==='__create_new__') s.value=''; } }" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 transition-colors cursor-pointer">
+                                + Create Division
+                            </button>
+                        </div>
+                        <select id="allocate-division-select" name="division" onchange="const w=document.getElementById('mycourses-allocate-custom-wrap'),i=document.getElementById('mycourses-allocate-custom-input'); if(this.value==='__create_new__'){ w.classList.remove('hidden'); i.required=true; i.focus(); } else if(w&&i){ w.classList.add('hidden'); i.required=false; }" class="w-full px-3 py-2.5 text-xs sm:text-sm border border-gray-300 bg-white rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-all font-medium text-gray-800 shadow-2xs" required>
                             <option value="">-- Select Division --</option>
-                            <option value="Course objective and outcomes">🎯 Course objective and outcomes</option>
-                            <option value="Syllabus document">📜 Syllabus document</option>
-                            <option value="PPTs">📊 PPTs</option>
-                            <option value="Lecture notes">📝 Lecture notes</option>
-                            <option value="Lab manual">🧪 Lab manual</option>
-                            <option value="Assigment Questions">📋 Assigment Questions</option>
-                            <option value="Question Bank">🗂️ Question Bank</option>
-                            <option value="Gate Questions">🎓 Gate Questions</option>
-                            <option value="Previous Question Papers">📑 Previous Question Papers</option>
-                            <option value="Videos">🎥 Videos</option>
-                            <option value="Additional material">📁 Additional material</option>
+                            @foreach($subfolderCategories as $divKey => $divMeta)
+                                <option value="{{ $divKey }}">{{ $divMeta['icon'] }} {{ $divKey }}</option>
+                            @endforeach
+                            <option value="__create_new__">+ Create New Division...</option>
                         </select>
+                        <div id="mycourses-allocate-custom-wrap" class="hidden mt-2">
+                            <input type="text" id="mycourses-allocate-custom-input" name="custom_division" maxlength="100" placeholder="Enter new division name (e.g., Unit 1)" class="w-full px-3 py-2 text-xs border border-indigo-200 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+                        </div>
                         <p class="text-[11px] text-gray-500 mt-1">Select which section this resource belongs to so students and faculty can find it organized properly.</p>
                     </div>
 

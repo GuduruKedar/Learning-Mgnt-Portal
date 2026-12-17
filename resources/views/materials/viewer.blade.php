@@ -16,8 +16,13 @@
     <link rel="stylesheet" href="{{ asset('css/main.css') }}">
     <link rel="stylesheet" href="{{ asset('css/viewer.css') }}">
 </head>
+@php
+    $isEmbedded = request()->boolean('embedded');
+    $hideDownload = !empty($material->one_credit_course_id) && auth()->check() && auth()->user()->role === 'student';
+@endphp
 <body class="h-full bg-slate-100 flex flex-col overflow-hidden text-slate-800">
 
+    @if(!$isEmbedded)
     <!-- Top Navigation & Control Bar -->
     <header class="h-16 bg-white border-b border-slate-200 px-4 sm:px-6 flex items-center justify-between shrink-0 shadow-xs z-30">
         <!-- Left: Document Info -->
@@ -96,13 +101,16 @@
                 <span>Print</span>
             </button>
 
+            @if(!$hideDownload)
             <!-- Download Original File Button -->
             <a href="{{ $downloadUrl }}" class="inline-flex items-center gap-1.5 px-3.5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold transition-all shadow-xs hover:shadow">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
                 <span>Download</span>
             </a>
+            @endif
         </div>
     </header>
+    @endif
 
     <!-- Main Document Rendering Canvas -->
     <main class="flex-1 overflow-y-auto relative flex flex-col bg-slate-100" id="viewerMainArea">
@@ -128,7 +136,7 @@
         <!-- 2. PDF VIEWER (.pdf) -->
         @elseif($ext === 'pdf')
             <div class="w-full h-full flex-1">
-                <iframe src="{{ $rawUrl }}#toolbar=1" class="w-full h-full border-0" id="pdfIframe"></iframe>
+                <iframe src="{{ $rawUrl }}#toolbar={{ $hideDownload ? '0&navpanes=0' : '1' }}" class="w-full h-full border-0" id="pdfIframe"></iframe>
             </div>
 
         <!-- 3. EXCEL SPREADSHEET VIEWER (.xlsx / .xls / .csv) -->
@@ -153,10 +161,16 @@
                     <p class="text-xs text-slate-500 mt-1 font-mono uppercase">{{ $fileName }} ({{ $fileSizeFormatted }})</p>
                     
                     <div class="mt-6 space-y-3">
+                        @if(!$hideDownload)
                         <a href="{{ $downloadUrl }}" class="w-full inline-flex items-center justify-center gap-2 px-4 py-3 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-sm font-bold transition-all shadow-xs">
                             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
                             <span>Download Presentation File</span>
                         </a>
+                        @else
+                        <p class="text-xs font-semibold text-amber-700 bg-amber-50 border border-amber-200 rounded-xl px-4 py-3">
+                            Presentation download is disabled for One Credit Course materials.
+                        </p>
+                        @endif
                     </div>
                 </div>
             </div>
@@ -181,7 +195,7 @@
             <svg class="w-5 h-5 text-rose-600 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path></svg>
             <div class="flex-1 text-xs">
                 <h4 class="font-bold text-rose-900" id="errorTitle">Preview Error</h4>
-                <p class="text-rose-700 mt-0.5" id="errorDetail">Could not parse document. You can download the file directly.</p>
+                <p class="text-rose-700 mt-0.5" id="errorDetail">{{ $hideDownload ? 'Could not preview document in browser.' : 'Could not parse document. You can download the file directly.' }}</p>
             </div>
             <button type="button" onclick="document.getElementById('viewerErrorMessage').classList.add('hidden')" class="text-rose-500 hover:text-rose-700 text-sm">&times;</button>
         </div>

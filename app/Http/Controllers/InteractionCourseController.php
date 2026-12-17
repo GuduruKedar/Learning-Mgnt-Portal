@@ -173,6 +173,24 @@ class InteractionCourseController extends Controller
         $facultyCount = $course->faculty_count;
         $studentsCount = $course->students_count;
 
+        if ($facultyCount > 0 || $studentsCount > 0) {
+            $enrolledParts = [];
+            if ($facultyCount > 0) {
+                $enrolledParts[] = $facultyCount . ' faculty ' . ($facultyCount === 1 ? 'member' : 'members');
+            }
+            if ($studentsCount > 0) {
+                $enrolledParts[] = $studentsCount . ' ' . ($studentsCount === 1 ? 'student' : 'students');
+            }
+            $enrolledSummary = implode(' and ', $enrolledParts);
+            $verb = ($facultyCount > 0 && $studentsCount > 0) || $facultyCount > 1 || $studentsCount > 1 ? 'are' : 'is';
+            $unenrollTarget = ($facultyCount > 0 && $studentsCount > 0)
+                ? 'faculty and students'
+                : ($facultyCount > 0 ? 'faculty' : 'students');
+
+            return redirect()->route('interaction.one_credit_courses.index')
+                ->with('error', "Cannot delete One Credit Course '{$courseCode} - {$courseName}' because {$enrolledSummary} {$verb} currently enrolled. Please unenroll all {$unenrollTarget} first before deleting this course.");
+        }
+
         DB::transaction(function () use ($course) {
             $course->delete();
         });

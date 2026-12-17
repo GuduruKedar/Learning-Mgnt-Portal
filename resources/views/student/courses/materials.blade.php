@@ -121,7 +121,7 @@
                                         $navLabel = preg_match('/^step\s*' . $navNum . '(?:\b|:|\s|-|—)/i', $navRawTitle) ? $navRawTitle : ('Step ' . $navNum . ': ' . $navRawTitle);
                                     @endphp
                                     <button type="button"
-                                        onclick="toggleOccStudentStep({{ $navNum }}, true)"
+                                        onclick="toggleOccStudentStep({{ $navNum }})"
                                         id="occ-step-pill-{{ $navNum }}"
                                         data-step-locked="{{ $navLocked ? '1' : '0' }}"
                                         data-step-done="{{ $navDone ? '1' : '0' }}"
@@ -153,16 +153,12 @@
                                 $assignCount = $stepItem['assignments']->count();
                             @endphp
                             <div id="occ-step-card-{{ $sNum }}"
-                                class="occ-step-card bg-white dark:bg-[#151B23] rounded-2xl border transition-all duration-200 {{ $sLocked ? 'border-amber-200 dark:border-amber-900/50 opacity-95' : ($sDone ? 'border-emerald-200 dark:border-emerald-900/50' : ($sIsCurrent ? 'border-indigo-300 dark:border-indigo-700 ring-1 ring-indigo-500/10' : 'border-indigo-200 dark:border-indigo-800/60')) }} shadow-2xs overflow-hidden"
+                                class="occ-step-card hidden bg-white dark:bg-[#151B23] rounded-2xl border transition-all duration-200 {{ $sLocked ? 'border-amber-200 dark:border-amber-900/50 opacity-95' : ($sDone ? 'border-emerald-200 dark:border-emerald-900/50' : ($sIsCurrent ? 'border-indigo-300 dark:border-indigo-700 ring-1 ring-indigo-500/10' : 'border-indigo-200 dark:border-indigo-800/60')) }} shadow-md overflow-hidden"
                                 data-step-order="{{ $sNum }}">
 
-                                <!-- Clickable Step Accordion Header -->
-                                <button type="button"
-                                    onclick="toggleOccStudentStep({{ $sNum }})"
-                                    aria-expanded="false"
-                                    aria-controls="occ-step-body-{{ $sNum }}"
-                                    id="occ-step-header-{{ $sNum }}"
-                                    class="w-full text-left px-5 py-4 {{ $sLocked ? 'bg-amber-50/40 hover:bg-amber-50/80 dark:bg-amber-950/20' : ($sDone ? 'bg-emerald-50/40 hover:bg-emerald-50/80 dark:bg-emerald-950/20' : 'bg-indigo-50/40 hover:bg-indigo-50/80 dark:bg-indigo-950/20') }} flex flex-col sm:flex-row sm:items-center justify-between gap-3 cursor-pointer transition-colors">
+                                <!-- Opened Step Detail Header -->
+                                <div id="occ-step-header-{{ $sNum }}"
+                                    class="w-full px-5 py-4 {{ $sLocked ? 'bg-amber-50/40 dark:bg-amber-950/20' : ($sDone ? 'bg-emerald-50/40 dark:bg-emerald-950/20' : 'bg-indigo-50/40 dark:bg-indigo-950/20') }} flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                                     <div class="flex items-center gap-3.5 min-w-0">
                                         <div class="w-9 h-9 rounded-xl flex items-center justify-center text-sm font-black shrink-0 shadow-2xs {{ $sLocked ? 'bg-amber-500 text-white' : ($sDone ? 'bg-emerald-600 text-white' : 'bg-indigo-600 text-white') }}">
                                             @if($sDone)
@@ -200,17 +196,20 @@
                                             </span>
                                         @else
                                             <span class="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-bold bg-indigo-100 text-indigo-800 border border-indigo-200">
-                                                {{ $sIsCurrent ? 'Current Step • Click to Open' : 'Unlocked • Click to Open' }}
+                                                {{ $sIsCurrent ? 'Current Step' : 'Unlocked' }}
                                             </span>
                                         @endif
-                                        <span class="w-8 h-8 rounded-lg bg-white/90 dark:bg-[#1C2128] border border-gray-200 dark:border-[#273244] flex items-center justify-center text-gray-600 dark:text-slate-300 shadow-2xs">
-                                            <svg id="occ-step-chevron-{{ $sNum }}" class="w-4 h-4 transition-transform duration-200" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M19 9l-7 7-7-7"></path></svg>
-                                        </span>
+                                        <button type="button"
+                                            onclick="toggleOccStudentStep({{ $sNum }})"
+                                            title="Close Step"
+                                            class="w-8 h-8 rounded-lg bg-white/90 hover:bg-gray-100 dark:bg-[#1C2128] dark:hover:bg-[#273244] border border-gray-200 dark:border-[#273244] flex items-center justify-center text-gray-600 dark:text-slate-300 shadow-2xs cursor-pointer">
+                                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                                        </button>
                                     </div>
-                                </button>
+                                </div>
 
-                                <!-- Collapsible Step Content Body (hidden until student clicks Step) -->
-                                <div id="occ-step-body-{{ $sNum }}" class="occ-step-body hidden border-t border-gray-100 dark:border-[#273244]">
+                                <!-- Opened Step Content Body -->
+                                <div id="occ-step-body-{{ $sNum }}" class="occ-step-body border-t border-gray-100 dark:border-[#273244]">
                                 @if($sLocked)
                                     <div class="p-6 text-center bg-gray-50/60 dark:bg-[#0D1117]/40">
                                         <div class="w-12 h-12 rounded-2xl bg-amber-50 dark:bg-amber-950/40 text-amber-600 border border-amber-200 flex items-center justify-center mx-auto mb-3">
@@ -257,8 +256,11 @@
                                                                     @if($mItem->type === 'link')
                                                                         <a href="{{ $mItem->url_or_path }}" target="_blank" class="px-2.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-[11px]">Open</a>
                                                                     @else
-                                                                        <a href="{{ route('materials.view', $mItem->id) }}" target="_blank" class="px-2.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-[11px]">View</a>
-                                                                        <a href="{{ route('materials.download', $mItem->id) }}" target="_blank" class="px-2.5 py-1.5 rounded-lg bg-gray-100 hover:bg-gray-200 dark:bg-[#273244] text-gray-700 dark:text-slate-200 font-bold text-[11px]">Download</a>
+                                                                        <button type="button"
+                                                                            data-view-url="{{ route('materials.view', $mItem->id) }}?embedded=1"
+                                                                            data-view-title="{{ $mItem->title }}"
+                                                                            onclick="openOccMaterialViewerFromButton(this)"
+                                                                            class="px-2.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-[11px] cursor-pointer">View</button>
                                                                     @endif
                                                                 </div>
                                                             </div>
@@ -778,6 +780,43 @@
         </main>
     </div>
 
+    <!-- Inline One Credit Course Material Viewer Modal -->
+    <div id="occMaterialViewerModal"
+         onclick="if(event.target === this) closeOccMaterialViewer()"
+         class="fixed inset-0 z-[150] hidden bg-slate-900/70 backdrop-blur-xs p-3 sm:p-6 flex items-center justify-center">
+        <div onclick="event.stopPropagation()"
+             class="relative w-full max-w-6xl h-[90vh] bg-white dark:bg-[#151B23] rounded-2xl shadow-2xl border border-gray-200 dark:border-[#273244] flex flex-col overflow-hidden">
+            <div class="px-5 py-3.5 border-b border-gray-200 dark:border-[#273244] flex items-center justify-between gap-3 bg-white dark:bg-[#151B23] shrink-0">
+                <div class="flex items-center gap-2.5 min-w-0">
+                    <span class="w-8 h-8 rounded-lg bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 border border-indigo-100 dark:border-indigo-800/60 flex items-center justify-center shrink-0">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"></path></svg>
+                    </span>
+                    <h3 id="occMaterialViewerTitle" class="text-sm sm:text-base font-extrabold text-gray-900 dark:text-white truncate">Study Material</h3>
+                </div>
+                <button type="button"
+                        onclick="closeOccMaterialViewer()"
+                        class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-gray-100 hover:bg-gray-200 dark:bg-[#1C2128] dark:hover:bg-[#273244] text-gray-700 dark:text-slate-200 text-xs font-bold transition-colors cursor-pointer shrink-0">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                    <span>Close</span>
+                </button>
+            </div>
+            <div class="relative flex-1 bg-slate-100 dark:bg-[#0D1117]">
+                <div id="occMaterialViewerLoading" class="absolute inset-0 flex flex-col items-center justify-center bg-slate-100 dark:bg-[#0D1117] z-10">
+                    <svg class="w-7 h-7 text-indigo-600 animate-spin mb-2" fill="none" viewBox="0 0 24 24">
+                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
+                    </svg>
+                    <p class="text-xs font-semibold text-gray-600 dark:text-slate-300">Loading material...</p>
+                </div>
+                <iframe id="occMaterialViewerFrame"
+                        src=""
+                        title="Study Material Preview"
+                        onload="document.getElementById('occMaterialViewerLoading')?.classList.add('hidden')"
+                        class="w-full h-full border-0 bg-white"></iframe>
+            </div>
+        </div>
+    </div>
+
     <!-- Change Password Modal -->
     <div id="passwordModal" class="fixed inset-0 z-[100] hidden flex items-center justify-center bg-gray-900 bg-opacity-50 backdrop-blur-sm transition-opacity">
         <div class="bg-white rounded-xl shadow-2xl w-full max-w-md mx-4 overflow-hidden transform transition-all">
@@ -1125,44 +1164,64 @@
         });
 
         window.toggleOccStudentStep = function(stepNum, forceOpen = false) {
-            const targetBody = document.getElementById('occ-step-body-' + stepNum);
-            const targetHeader = document.getElementById('occ-step-header-' + stepNum);
             const targetCard = document.getElementById('occ-step-card-' + stepNum);
-            if (!targetBody) return;
+            if (!targetCard) return;
 
-            const isCurrentlyOpen = !targetBody.classList.contains('hidden');
+            const isCurrentlyOpen = !targetCard.classList.contains('hidden');
             const shouldOpen = forceOpen ? true : !isCurrentlyOpen;
 
-            // Close all step bodies so only the active clicked step is open cleanly
-            document.querySelectorAll('.occ-step-body').forEach(function(bodyEl) {
-                bodyEl.classList.add('hidden');
-            });
-            document.querySelectorAll('[id^="occ-step-header-"]').forEach(function(btn) {
-                btn.setAttribute('aria-expanded', 'false');
-            });
-            document.querySelectorAll('[id^="occ-step-chevron-"]').forEach(function(chev) {
-                chev.classList.remove('rotate-180');
-            });
+            // Hide all step detail cards and clear active pill highlight
             document.querySelectorAll('.occ-step-card').forEach(function(card) {
-                card.classList.remove('ring-2', 'ring-indigo-500/30', 'shadow-md');
+                card.classList.add('hidden');
+                card.classList.remove('ring-2', 'ring-indigo-500/30');
             });
             document.querySelectorAll('.occ-step-pill').forEach(function(pill) {
                 pill.classList.remove('ring-2', 'ring-indigo-500', 'shadow-sm', 'scale-[1.02]');
             });
 
             if (shouldOpen) {
-                targetBody.classList.remove('hidden');
-                if (targetHeader) targetHeader.setAttribute('aria-expanded', 'true');
-                const targetChev = document.getElementById('occ-step-chevron-' + stepNum);
-                if (targetChev) targetChev.classList.add('rotate-180');
-                if (targetCard) targetCard.classList.add('ring-2', 'ring-indigo-500/30', 'shadow-md');
+                targetCard.classList.remove('hidden');
+                targetCard.classList.add('ring-2', 'ring-indigo-500/30');
                 const targetPill = document.getElementById('occ-step-pill-' + stepNum);
                 if (targetPill) targetPill.classList.add('ring-2', 'ring-indigo-500', 'shadow-sm', 'scale-[1.02]');
-                if (forceOpen && targetCard) {
-                    targetCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-                }
+                targetCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
             }
         };
+        window.openOccMaterialViewerFromButton = function(btn) {
+            if (!btn) return;
+            const url = btn.getAttribute('data-view-url');
+            const title = btn.getAttribute('data-view-title') || 'Study Material';
+            if (!url) return;
+
+            const modal = document.getElementById('occMaterialViewerModal');
+            const titleEl = document.getElementById('occMaterialViewerTitle');
+            const frame = document.getElementById('occMaterialViewerFrame');
+            const loading = document.getElementById('occMaterialViewerLoading');
+            if (!modal || !frame) return;
+
+            if (titleEl) titleEl.textContent = title;
+            if (loading) loading.classList.remove('hidden');
+            frame.src = url;
+            modal.classList.remove('hidden');
+            document.body.classList.add('overflow-hidden');
+        };
+
+        window.closeOccMaterialViewer = function() {
+            const modal = document.getElementById('occMaterialViewerModal');
+            const frame = document.getElementById('occMaterialViewerFrame');
+            if (modal) modal.classList.add('hidden');
+            if (frame) frame.src = '';
+            document.body.classList.remove('overflow-hidden');
+        };
+
+        document.addEventListener('keydown', function(e) {
+            if (e.key === 'Escape') {
+                const modal = document.getElementById('occMaterialViewerModal');
+                if (modal && !modal.classList.contains('hidden')) {
+                    window.closeOccMaterialViewer();
+                }
+            }
+        });
     </script>
     <script src="https://cdn.jsdelivr.net/npm/tom-select@2.2.2/dist/js/tom-select.complete.min.js"></script>
 </body>

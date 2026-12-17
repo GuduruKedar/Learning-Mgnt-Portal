@@ -180,6 +180,7 @@
                                                     onclick="viewCourseEnrolledDetails({{ $course->id }}, 'faculty')"
                                                     title="View enrolled faculty for {{ $course->code }}"
                                                     id="course-faculty-badge-{{ $course->id }}"
+                                                    data-count="{{ $course->faculty_count }}"
                                                     class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold bg-purple-50 hover:bg-purple-100 text-purple-700 border border-purple-200 transition-colors cursor-pointer">
                                                 <span>{{ $course->faculty_count }}</span>
                                                 <span>Faculty</span>
@@ -192,6 +193,7 @@
                                                     onclick="viewCourseEnrolledDetails({{ $course->id }}, 'students')"
                                                     title="View enrolled students for {{ $course->code }}"
                                                     id="course-students-badge-{{ $course->id }}"
+                                                    data-count="{{ $course->students_count }}"
                                                     class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 transition-colors cursor-pointer">
                                                 <span>{{ $course->students_count }}</span>
                                                 <span>{{ $course->students_count === 1 ? 'Student' : 'Students' }}</span>
@@ -710,18 +712,22 @@
          class="fixed inset-0 z-[160] hidden overflow-y-auto bg-slate-900/60 backdrop-blur-xs p-4 sm:p-6 flex items-center justify-center">
         <div onclick="event.stopPropagation()"
              class="relative w-full max-w-md my-auto bg-white rounded-3xl shadow-2xl border border-slate-100 p-6 text-center">
-            <div class="w-12 h-12 rounded-2xl bg-rose-50 text-rose-600 border border-rose-100 flex items-center justify-center mx-auto mb-4">
+            <div id="deleteCourseIconWrap" class="w-12 h-12 rounded-2xl bg-rose-50 text-rose-600 border border-rose-100 flex items-center justify-center mx-auto mb-4">
                 <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path></svg>
             </div>
-            <h3 class="text-lg font-extrabold text-slate-900">Delete One Credit Course?</h3>
+            <h3 id="deleteCourseTitle" class="text-lg font-extrabold text-slate-900">Delete One Credit Course?</h3>
             <p id="deleteCourseLabel" class="text-sm font-bold text-indigo-700 mt-1"></p>
+            <div id="deleteCourseBlockedBox" class="hidden mt-3 rounded-2xl bg-amber-50 border border-amber-200 px-4 py-3 text-left">
+                <p id="deleteCourseBlockedCounts" class="text-xs font-extrabold text-amber-900"></p>
+                <p id="deleteCourseBlockedHint" class="text-xs text-amber-800 mt-1 leading-relaxed"></p>
+            </div>
             <p id="deleteCourseImpact" class="text-xs text-slate-500 mt-2 leading-relaxed"></p>
 
             <form id="deleteCourseForm" method="POST" action="" class="mt-5 flex items-center justify-center gap-3">
                 @csrf
                 @method('DELETE')
-                <button type="button" onclick="closeOccModal('deleteCourseModal')" class="px-5 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold cursor-pointer">Cancel</button>
-                <button type="submit" class="px-5 py-2.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-bold shadow-md shadow-rose-600/20 cursor-pointer">Yes, Delete</button>
+                <button type="button" id="deleteCourseCancelBtn" onclick="closeOccModal('deleteCourseModal')" class="px-5 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold cursor-pointer">Cancel</button>
+                <button type="submit" id="deleteCourseConfirmBtn" class="px-5 py-2.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-bold shadow-md shadow-rose-600/20 cursor-pointer">Yes, Delete</button>
             </form>
         </div>
     </div>
@@ -834,10 +840,66 @@
         }
 
         function openDeleteCourseModal(id, code, name, facultyCount, studentsCount) {
-            document.getElementById('deleteCourseForm').action = `/interaction-course/one-credit-courses/${id}`;
-            document.getElementById('deleteCourseLabel').innerText = `${code} — ${name}`;
-            document.getElementById('deleteCourseImpact').innerText =
-                `This will permanently remove the course and unenroll ${facultyCount} faculty member(s) and ${studentsCount} student(s).`;
+            const facBadge = document.getElementById(`course-faculty-badge-${id}`);
+            const stuBadge = document.getElementById(`course-students-badge-${id}`);
+            const liveFacultyCount = facBadge && facBadge.dataset.count !== undefined
+                ? parseInt(facBadge.dataset.count, 10)
+                : Number(facultyCount || 0);
+            const liveStudentsCount = stuBadge && stuBadge.dataset.count !== undefined
+                ? parseInt(stuBadge.dataset.count, 10)
+                : Number(studentsCount || 0);
+
+            const form = document.getElementById('deleteCourseForm');
+            const iconWrap = document.getElementById('deleteCourseIconWrap');
+            const titleEl = document.getElementById('deleteCourseTitle');
+            const labelEl = document.getElementById('deleteCourseLabel');
+            const blockedBox = document.getElementById('deleteCourseBlockedBox');
+            const blockedCounts = document.getElementById('deleteCourseBlockedCounts');
+            const blockedHint = document.getElementById('deleteCourseBlockedHint');
+            const impactEl = document.getElementById('deleteCourseImpact');
+            const cancelBtn = document.getElementById('deleteCourseCancelBtn');
+            const confirmBtn = document.getElementById('deleteCourseConfirmBtn');
+
+            labelEl.innerText = `${code} — ${name}`;
+
+            if (liveFacultyCount > 0 || liveStudentsCount > 0) {
+                form.action = '';
+                iconWrap.className = 'w-12 h-12 rounded-2xl bg-amber-50 text-amber-600 border border-amber-200 flex items-center justify-center mx-auto mb-4';
+                titleEl.innerText = 'Cannot Delete Course';
+
+                const parts = [];
+                if (liveFacultyCount > 0) {
+                    parts.push(`${liveFacultyCount} faculty ${liveFacultyCount === 1 ? 'member' : 'members'}`);
+                }
+                if (liveStudentsCount > 0) {
+                    parts.push(`${liveStudentsCount} ${liveStudentsCount === 1 ? 'student' : 'students'}`);
+                }
+                const targetText = liveFacultyCount > 0 && liveStudentsCount > 0
+                    ? 'faculty and students'
+                    : (liveFacultyCount > 0 ? 'faculty' : 'students');
+
+                blockedCounts.innerText = `Currently enrolled: ${parts.join(' and ')}.`;
+                blockedHint.innerText = `This course cannot be deleted while ${targetText} are enrolled. Please unenroll all ${targetText} first before deleting this course.`;
+                blockedBox.classList.remove('hidden');
+                impactEl.classList.add('hidden');
+                impactEl.innerText = '';
+
+                confirmBtn.disabled = true;
+                confirmBtn.classList.add('hidden');
+                cancelBtn.innerText = 'Got It';
+            } else {
+                form.action = `/interaction-course/one-credit-courses/${id}`;
+                iconWrap.className = 'w-12 h-12 rounded-2xl bg-rose-50 text-rose-600 border border-rose-100 flex items-center justify-center mx-auto mb-4';
+                titleEl.innerText = 'Delete One Credit Course?';
+                blockedBox.classList.add('hidden');
+                impactEl.classList.remove('hidden');
+                impactEl.innerText = 'No faculty or students are currently enrolled. This action will permanently remove the course.';
+
+                confirmBtn.disabled = false;
+                confirmBtn.classList.remove('hidden');
+                cancelBtn.innerText = 'Cancel';
+            }
+
             openOccModal('deleteCourseModal');
         }
 
@@ -1127,7 +1189,10 @@
 
         function updateFacultyCounts(courseId, courseCount, distinctCount) {
             const badge = document.getElementById(`course-faculty-badge-${courseId}`);
-            if (badge) badge.innerHTML = `<span>${courseCount}</span><span>Faculty</span>`;
+            if (badge) {
+                badge.dataset.count = courseCount;
+                badge.innerHTML = `<span>${courseCount}</span><span>Faculty</span>`;
+            }
             const sBadge = document.getElementById('facSectionEnrolledCount');
             if (sBadge) sBadge.innerText = `${courseCount} Enrolled`;
             if (typeof distinctCount === 'number') {
@@ -1138,7 +1203,10 @@
 
         function updateStudentCounts(courseId, courseCount, distinctCount) {
             const badge = document.getElementById(`course-students-badge-${courseId}`);
-            if (badge) badge.innerHTML = `<span>${courseCount}</span><span>${courseCount === 1 ? 'Student' : 'Students'}</span>`;
+            if (badge) {
+                badge.dataset.count = courseCount;
+                badge.innerHTML = `<span>${courseCount}</span><span>${courseCount === 1 ? 'Student' : 'Students'}</span>`;
+            }
             const sBadge = document.getElementById('stuSectionEnrolledCount');
             if (sBadge) sBadge.innerText = `${courseCount} Enrolled`;
             if (typeof distinctCount === 'number') {

@@ -18,11 +18,15 @@ class SecurityHeadersMiddleware
     {
         $response = $next($request);
 
+        $frameOption = $request->is('materials/*/view', 'materials/*/raw') ? 'SAMEORIGIN' : 'DENY';
+
         if (method_exists($response, 'header')) {
-            $response->header('X-Frame-Options', 'DENY');
+            $response->header('X-Frame-Options', $frameOption);
             $response->header('X-XSS-Protection', '1; mode=block');
             $response->header('X-Content-Type-Options', 'nosniff');
             $response->header('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+        } elseif (isset($response->headers)) {
+            $response->headers->set('X-Frame-Options', $frameOption);
         }
 
         return $response;

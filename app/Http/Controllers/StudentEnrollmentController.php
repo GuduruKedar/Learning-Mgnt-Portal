@@ -209,9 +209,10 @@ class StudentEnrollmentController extends Controller
             });
         }
 
-        // 3. Enrolled active One Credit Courses
+        // 3. Enrolled active & faculty-published Value Added Courses
         $oneCreditCourses = $student->enrolledOneCreditCourses()
             ->where('status', 'active')
+            ->where('is_visible_to_students', true)
             ->withCount('materials')
             ->orderBy('code')
             ->get()
@@ -266,10 +267,11 @@ class StudentEnrollmentController extends Controller
         $student = Auth::user();
 
         $isEnrolled = $course->status === 'active'
+            && (bool) $course->is_visible_to_students
             && $student->enrolledOneCreditCourses()->where('one_credit_courses.id', $course->id)->exists();
 
         if (!$isEnrolled) {
-            abort(403, 'You are not enrolled in this one credit course.');
+            abort(403, 'This value added course is not available yet or you are not enrolled.');
         }
 
         $materials = \App\Services\CacheService::getOneCreditCourseMaterials($course->id);
@@ -283,6 +285,7 @@ class StudentEnrollmentController extends Controller
         $unassignedMaterials = $progress['unassigned_materials'];
         $unassignedAssignments = $progress['unassigned_assignments'];
         $submissionsByAssignment = $progress['submissions_by_assignment'];
+        $completedMaterialIds = $progress['completed_material_ids'] ?? [];
 
         if ($hasCourseStructure) {
             $materials = \App\Services\OneCreditCourseProgressService::filterUnlockedMaterials($materials, $student);
@@ -298,7 +301,8 @@ class StudentEnrollmentController extends Controller
             'courseStepsProgress',
             'unassignedMaterials',
             'unassignedAssignments',
-            'submissionsByAssignment'
+            'submissionsByAssignment',
+            'completedMaterialIds'
         ));
     }
 }

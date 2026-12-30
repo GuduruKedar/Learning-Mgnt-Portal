@@ -66,10 +66,10 @@
                                 <span class="px-3 py-1 rounded-full text-xs font-bold font-mono tracking-wider bg-indigo-50 text-indigo-700 border border-indigo-100">
                                     {{ $effCourse?->code ?? 'N/A' }}
                                 </span>
-                                <span class="text-xs text-gray-500 font-semibold">{{ $effCourse?->name ?? 'One Credit Course' }}</span>
+                                <span class="text-xs text-gray-500 font-semibold">{{ $effCourse?->name ?? 'Value Added Course' }}</span>
                                 @if($assignment->one_credit_course_id)
                                     <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-purple-50 text-purple-700 border border-purple-200">
-                                        One Credit Course &bull; 1 Credit
+                                        Value Added Course &bull; 1 Credit
                                     </span>
                                 @endif
                                 <span class="text-gray-300">&bull;</span>

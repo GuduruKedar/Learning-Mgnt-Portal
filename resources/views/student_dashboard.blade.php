@@ -198,7 +198,7 @@
                                                 @endif
                                                 @if($isOccCourse)
                                                     <span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold bg-purple-50 text-purple-700 border border-purple-200">
-                                                        One Credit Course &bull; 1 Credit
+                                                        Value Added Course &bull; 1 Credit
                                                     </span>
                                                 @endif
                                             </div>

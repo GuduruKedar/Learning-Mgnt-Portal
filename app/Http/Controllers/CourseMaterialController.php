@@ -10,6 +10,7 @@ use App\Models\CourseMaterial;
 use App\Models\OneCreditCourse;
 use App\Models\OneCreditCourseStep;
 use App\Models\OneCreditCourseStepDivision;
+use App\Models\OneCreditMaterialCompletion;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
 
@@ -232,7 +233,7 @@ class CourseMaterialController extends Controller
         $isPrivileged = in_array($user->role, ['sa', 'admin']);
 
         if (!$isAssigned && !$isPrivileged) {
-            abort(403, 'You do not have permission to access this one credit course.');
+            abort(403, 'You do not have permission to access this value added course.');
         }
 
         if ($user->role === 'admin' && !empty($user->profile?->departments_id) && !empty($course->department_id) && $course->department_id !== $user->profile?->departments_id) {
@@ -333,7 +334,7 @@ class CourseMaterialController extends Controller
         $isPrivileged = in_array($user->role, ['sa', 'admin']);
 
         if (!$isAssigned && !$isPrivileged) {
-            abort(403, 'You do not have permission to modify this one credit course.');
+            abort(403, 'You do not have permission to modify this value added course.');
         }
 
         if ($user->role === 'admin' && !empty($user->profile?->departments_id) && !empty($course->department_id) && $course->department_id !== $user->profile?->departments_id) {
@@ -383,7 +384,7 @@ class CourseMaterialController extends Controller
         $isAssigned = $course->faculty->contains($user->id);
         $isPrivileged = in_array($user->role, ['sa', 'admin']);
         if (!$isAssigned && !$isPrivileged) {
-            abort(403, 'You do not have permission to modify this one credit course.');
+            abort(403, 'You do not have permission to modify this value added course.');
         }
 
         if ($user->role === 'admin' && !empty($user->profile?->departments_id) && !empty($course->department_id) && $course->department_id !== $user->profile?->departments_id) {
@@ -407,7 +408,7 @@ class CourseMaterialController extends Controller
         $isPrivileged = in_array($user->role, ['sa', 'admin']);
 
         if (!$isAssigned && !$isPrivileged) {
-            abort(403, 'You do not have permission to modify this one credit course.');
+            abort(403, 'You do not have permission to modify this value added course.');
         }
 
         if ($user->role === 'admin' && !empty($user->profile?->departments_id) && !empty($course->department_id) && $course->department_id !== $user->profile?->departments_id) {
@@ -415,6 +416,25 @@ class CourseMaterialController extends Controller
         }
 
         return $course;
+    }
+
+    /**
+     * Toggle whether an assigned Value Added Course is visible to enrolled students.
+     */
+    public function toggleOneCreditVisibility($course_id)
+    {
+        $course = $this->authorizeOneCreditCourseAccess(Auth::user(), $course_id);
+
+        $course->is_visible_to_students = !$course->is_visible_to_students;
+        $course->save();
+
+        $msg = $course->is_visible_to_students
+            ? "Course '{$course->code} - {$course->name}' is now visible to enrolled students."
+            : "Course '{$course->code} - {$course->name}' is now hidden from students.";
+
+        return redirect()
+            ->route('staff.one_credit_courses.materials', ['course' => $course->id, 'tab' => 'overview'])
+            ->with('success', $msg);
     }
 
     /**
@@ -1046,12 +1066,52 @@ class CourseMaterialController extends Controller
     private function enforceStudentMaterialStepAccess(CourseMaterial $material, $user): void
     {
         if ($user && $user->role === 'stu' && !empty($material->one_credit_course_id)) {
+            $occ = $material->oneCreditCourse;
+            if (!$occ || $occ->status !== 'active' || !$occ->is_visible_to_students) {
+                abort(403, 'This value added course is not visible to students yet.');
+            }
             $lockInfo = \App\Services\OneCreditCourseProgressService::getMaterialLockInfo($material, $user);
             if ($lockInfo !== null) {
                 $blockingTitle = $lockInfo['blocking_assignment']?->title ?? 'the previous step assessment';
-                abort(403, "This material is locked. Complete \"{$blockingTitle}\" first to unlock this step.");
+                abort(403, "This material is locked. Score 100% in \"{$blockingTitle}\" first to unlock this step.");
             }
         }
+    }
+
+    /**
+     * Mark a Value Added Course study material as finished for the authenticated student.
+     */
+    public function finishMaterial(CourseMaterial $material)
+    {
+        $user = Auth::user();
+        if (!$user || $user->role !== 'stu') {
+            abort(403, 'Unauthorized.');
+        }
+
+        if (!empty($material->one_credit_course_id)) {
+            $isEnrolled = $user->enrolledOneCreditCourses()
+                ->where('one_credit_courses.id', $material->one_credit_course_id)
+                ->exists();
+            if (!$isEnrolled) {
+                abort(403, 'You are not enrolled in this value added course.');
+            }
+            $this->enforceStudentMaterialStepAccess($material, $user);
+        }
+
+        OneCreditMaterialCompletion::firstOrCreate(
+            [
+                'student_id' => $user->id,
+                'course_material_id' => $material->id,
+            ],
+            [
+                'completed_at' => now(),
+            ]
+        );
+
+        return response()->json([
+            'success' => true,
+            'material_id' => $material->id,
+        ]);
     }
 
     public function viewFile(CourseMaterial $material)

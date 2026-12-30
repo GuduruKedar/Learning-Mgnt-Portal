@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>One Credit Courses - Interaction Course - LMS</title>
+    <title>Value Added Courses - Interaction Course - LMS</title>
     <script src="{{ asset('js/tailwindcss.js') }}"></script>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="{{ asset('css/mobile.css') }}">
@@ -42,13 +42,13 @@
 
                 <!-- Page Header (Single Line) -->
                 <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-                    <h1 class="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">One Credit Courses</h1>
+                    <h1 class="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">Value Added Courses</h1>
 
                     <button type="button"
                             onclick="openCreateCourseModal()"
                             class="inline-flex items-center gap-2 px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white font-bold text-sm rounded-xl shadow-md shadow-indigo-600/20 transition-all cursor-pointer shrink-0">
                         <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"></path></svg>
-                        <span>Create One Credit Course</span>
+                        <span>Create Value Added Course</span>
                     </button>
                 </div>
 
@@ -103,7 +103,7 @@
                 </div>
 
                 <!-- ================================================================ -->
-                <!-- SECTION 1: ONE CREDIT COURSES DIRECTORY -->
+                <!-- SECTION 1: VALUE ADDED COURSES DIRECTORY -->
                 <!-- ================================================================ -->
                 <div id="occSectionCourses" class="bg-white rounded-2xl border border-slate-200/80 shadow-2xs overflow-hidden">
 
@@ -145,7 +145,7 @@
                         <table class="w-full text-left border-collapse">
                             <thead>
                                 <tr class="border-b border-slate-200/80 bg-slate-50/75 text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
-                                    <th class="px-6 py-3.5">One Credit Course</th>
+                                    <th class="px-6 py-3.5">Value Added Course</th>
                                     <th class="px-4 py-3.5 text-center">Faculty Enrolled</th>
                                     <th class="px-4 py-3.5 text-center">Students Enrolled</th>
                                     <th class="px-6 py-3.5 text-center">Actions</th>
@@ -237,12 +237,12 @@
                                             <div class="w-14 h-14 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center mx-auto mb-3 border border-indigo-100">
                                                 <svg class="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"></path></svg>
                                             </div>
-                                            <h3 class="text-sm font-extrabold text-slate-800">No One Credit Courses Created Yet</h3>
-                                            <p class="text-xs text-slate-500 mt-1">Create your first One Credit Course to start enrolling faculty and students.</p>
+                                            <h3 class="text-sm font-extrabold text-slate-800">No Value Added Courses Created Yet</h3>
+                                            <p class="text-xs text-slate-500 mt-1">Create your first Value Added Course to start enrolling faculty and students.</p>
                                             <button type="button"
                                                     onclick="openCreateCourseModal()"
                                                     class="mt-4 inline-flex items-center gap-1.5 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold shadow-xs cursor-pointer">
-                                                <span>+ Create 1st One Credit Course</span>
+                                                <span>+ Create 1st Value Added Course</span>
                                             </button>
                                         </td>
                                     </tr>
@@ -270,7 +270,7 @@
                                 <h2 class="text-base sm:text-lg font-extrabold">Enroll Faculty</h2>
                                 <span id="facSectionEnrolledCount" class="px-2.5 py-0.5 rounded-full text-[11px] font-black bg-white text-purple-700">Select Course</span>
                             </div>
-                            <p class="text-xs text-indigo-100 mt-0.5">Choose a One Credit Course first, then search by faculty name or Employee Code to enroll</p>
+                            <p class="text-xs text-indigo-100 mt-0.5">Choose a Value Added Course first, then search by faculty name or Employee Code to enroll</p>
                         </div>
 
                         <button type="button"
@@ -282,17 +282,17 @@
 
                     @if($courses->isEmpty())
                         <div class="p-12 text-center">
-                            <p class="text-sm font-bold text-slate-700">No One Credit Courses Available</p>
-                            <p class="text-xs text-slate-500 mt-1">Create a One Credit Course first before enrolling faculty.</p>
+                            <p class="text-sm font-bold text-slate-700">No Value Added Courses Available</p>
+                            <p class="text-xs text-slate-500 mt-1">Create a Value Added Course first before enrolling faculty.</p>
                             <button type="button" onclick="openCreateCourseModal()" class="mt-4 inline-flex items-center gap-1.5 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold cursor-pointer">
-                                + Create One Credit Course
+                                + Create Value Added Course
                             </button>
                         </div>
                     @else
                         <!-- Step 1: Search & Choose Course First -->
                         <div class="p-4 sm:p-5 bg-purple-50/50 border-b border-purple-100 space-y-2.5">
                             <label for="facCourseSearchInput" class="block text-xs font-extrabold uppercase tracking-wider text-purple-900">
-                                Step 1: Choose One Credit Course <span class="text-rose-500">*</span>
+                                Step 1: Choose Value Added Course <span class="text-rose-500">*</span>
                             </label>
                             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                                 <div class="relative">
@@ -306,7 +306,7 @@
                                 <select id="facCourseSelect"
                                         onchange="onFacultyCourseChange()"
                                         class="w-full text-xs py-2.5 pl-3.5 pr-8 bg-white text-slate-900 font-bold rounded-xl border border-purple-200 shadow-2xs focus:ring-2 focus:ring-purple-500 outline-none cursor-pointer">
-                                    <option value="">-- Choose a One Credit Course --</option>
+                                    <option value="">-- Choose a Value Added Course --</option>
                                     @foreach($courses as $c)
                                         <option value="{{ $c->id }}" data-code="{{ strtolower($c->code) }}" data-name="{{ strtolower($c->name) }}">{{ $c->code }} &mdash; {{ $c->name }}</option>
                                     @endforeach
@@ -320,7 +320,7 @@
                             <div class="w-12 h-12 rounded-2xl bg-purple-50 text-purple-600 border border-purple-100 flex items-center justify-center mx-auto mb-3">
                                 <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"></path></svg>
                             </div>
-                            <p class="text-sm font-extrabold text-slate-800">Choose a One Credit Course First</p>
+                            <p class="text-sm font-extrabold text-slate-800">Choose a Value Added Course First</p>
                             <p class="text-xs text-slate-500 mt-1">Select a course from Step 1 above to search faculty by name or employee code and enroll them.</p>
                         </div>
 
@@ -362,7 +362,7 @@
                                 <h2 class="text-base sm:text-lg font-extrabold">Enroll Students</h2>
                                 <span id="stuSectionEnrolledCount" class="px-2.5 py-0.5 rounded-full text-[11px] font-black bg-white text-blue-700">Select Course</span>
                             </div>
-                            <p class="text-xs text-sky-100 mt-0.5">Choose a One Credit Course first to enroll or remove students</p>
+                            <p class="text-xs text-sky-100 mt-0.5">Choose a Value Added Course first to enroll or remove students</p>
                         </div>
 
                         <button type="button"
@@ -374,17 +374,17 @@
 
                     @if($courses->isEmpty())
                         <div class="p-12 text-center">
-                            <p class="text-sm font-bold text-slate-700">No One Credit Courses Available</p>
-                            <p class="text-xs text-slate-500 mt-1">Create a One Credit Course first before enrolling students.</p>
+                            <p class="text-sm font-bold text-slate-700">No Value Added Courses Available</p>
+                            <p class="text-xs text-slate-500 mt-1">Create a Value Added Course first before enrolling students.</p>
                             <button type="button" onclick="openCreateCourseModal()" class="mt-4 inline-flex items-center gap-1.5 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold cursor-pointer">
-                                + Create One Credit Course
+                                + Create Value Added Course
                             </button>
                         </div>
                     @else
                         <!-- Step 1: Search & Choose Course First -->
                         <div class="p-4 sm:p-5 bg-sky-50/50 border-b border-sky-100 space-y-2.5">
                             <label for="stuCourseSearchInput" class="block text-xs font-extrabold uppercase tracking-wider text-sky-900">
-                                Step 1: Choose One Credit Course <span class="text-rose-500">*</span>
+                                Step 1: Choose Value Added Course <span class="text-rose-500">*</span>
                             </label>
                             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                                 <div class="relative">
@@ -398,7 +398,7 @@
                                 <select id="stuCourseSelect"
                                         onchange="onStudentCourseChange()"
                                         class="w-full text-xs py-2.5 pl-3.5 pr-8 bg-white text-slate-900 font-bold rounded-xl border border-sky-200 shadow-2xs focus:ring-2 focus:ring-sky-500 outline-none cursor-pointer">
-                                    <option value="">-- Choose a One Credit Course --</option>
+                                    <option value="">-- Choose a Value Added Course --</option>
                                     @foreach($courses as $c)
                                         <option value="{{ $c->id }}" data-code="{{ strtolower($c->code) }}" data-name="{{ strtolower($c->name) }}">{{ $c->code }} &mdash; {{ $c->name }}</option>
                                     @endforeach
@@ -412,7 +412,7 @@
                             <div class="w-12 h-12 rounded-2xl bg-sky-50 text-sky-600 border border-sky-100 flex items-center justify-center mx-auto mb-3">
                                 <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 14l9-5-9-5-9 5 9 5z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 14l6.16-3.422a12.083 12.083 0 01.665 6.479A11.952 11.952 0 0012 20.055a11.952 11.952 0 00-6.824-2.998 12.078 12.078 0 01.665-6.479L12 14z"></path></svg>
                             </div>
-                            <p class="text-sm font-extrabold text-slate-800">Choose a One Credit Course First</p>
+                            <p class="text-sm font-extrabold text-slate-800">Choose a Value Added Course First</p>
                             <p class="text-xs text-slate-500 mt-1">Select a course from Step 1 above to search or bulk-enroll students.</p>
                         </div>
 
@@ -552,6 +552,12 @@
 
                         <div class="flex flex-wrap items-center gap-2.5 shrink-0">
                             <button type="button"
+                                    id="enrolledViewRemoveAllBtn"
+                                    onclick="confirmRemoveAllEnrolledMembers()"
+                                    class="hidden px-3.5 py-2 rounded-xl text-xs font-extrabold bg-rose-500 hover:bg-rose-600 text-white shadow-xs transition-colors cursor-pointer">
+                                Remove All Faculty
+                            </button>
+                            <button type="button"
                                     id="enrolledViewAddMoreBtn"
                                     class="px-3.5 py-2 rounded-xl text-xs font-extrabold bg-white text-slate-900 hover:bg-slate-100 shadow-xs transition-colors cursor-pointer">
                                 + Enroll Faculty
@@ -594,7 +600,7 @@
     </div>
 
     <!-- ==================================================================== -->
-    <!-- MODAL: CREATE ONE CREDIT COURSE -->
+    <!-- MODAL: CREATE VALUE ADDED COURSE -->
     <!-- ==================================================================== -->
     <div id="createCourseModal"
          onclick="if(event.target === this) closeOccModal('createCourseModal')"
@@ -603,8 +609,8 @@
              class="relative w-full max-w-xl my-auto bg-white rounded-3xl shadow-2xl border border-slate-100 overflow-hidden">
             <div class="px-6 py-4 bg-gradient-to-r from-indigo-600 via-indigo-700 to-blue-700 text-white flex items-center justify-between">
                 <div>
-                    <h3 class="text-base font-extrabold">Create One Credit Course</h3>
-                    <p class="text-xs text-indigo-100 mt-0.5">Add a new 1-credit interaction course (Super Admin only)</p>
+                    <h3 class="text-base font-extrabold">Create Value Added Course</h3>
+                    <p class="text-xs text-indigo-100 mt-0.5">Add a new Value Added Course (Super Admin only)</p>
                 </div>
                 <button type="button" onclick="closeOccModal('createCourseModal')" class="w-8 h-8 rounded-xl bg-white/10 hover:bg-white/25 flex items-center justify-center cursor-pointer">
                     <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
@@ -643,14 +649,14 @@
 
                 <div class="pt-3 border-t border-slate-100 flex items-center justify-end gap-3">
                     <button type="button" onclick="closeOccModal('createCourseModal')" class="px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold cursor-pointer">Cancel</button>
-                    <button type="submit" class="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold shadow-md shadow-indigo-600/20 cursor-pointer">Save One Credit Course</button>
+                    <button type="submit" class="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold shadow-md shadow-indigo-600/20 cursor-pointer">Save Value Added Course</button>
                 </div>
             </form>
         </div>
     </div>
 
     <!-- ==================================================================== -->
-    <!-- MODAL: EDIT ONE CREDIT COURSE -->
+    <!-- MODAL: EDIT VALUE ADDED COURSE -->
     <!-- ==================================================================== -->
     <div id="editCourseModal"
          onclick="if(event.target === this) closeOccModal('editCourseModal')"
@@ -659,7 +665,7 @@
              class="relative w-full max-w-xl my-auto bg-white rounded-3xl shadow-2xl border border-slate-100 overflow-hidden">
             <div class="px-6 py-4 bg-gradient-to-r from-indigo-600 via-indigo-700 to-blue-700 text-white flex items-center justify-between">
                 <div>
-                    <h3 class="text-base font-extrabold">Edit One Credit Course</h3>
+                    <h3 class="text-base font-extrabold">Edit Value Added Course</h3>
                     <p class="text-xs text-indigo-100 mt-0.5">Update course information</p>
                 </div>
                 <button type="button" onclick="closeOccModal('editCourseModal')" class="w-8 h-8 rounded-xl bg-white/10 hover:bg-white/25 flex items-center justify-center cursor-pointer">
@@ -705,7 +711,7 @@
     </div>
 
     <!-- ==================================================================== -->
-    <!-- MODAL: DELETE ONE CREDIT COURSE -->
+    <!-- MODAL: DELETE VALUE ADDED COURSE -->
     <!-- ==================================================================== -->
     <div id="deleteCourseModal"
          onclick="if(event.target === this) closeOccModal('deleteCourseModal')"
@@ -715,7 +721,7 @@
             <div id="deleteCourseIconWrap" class="w-12 h-12 rounded-2xl bg-rose-50 text-rose-600 border border-rose-100 flex items-center justify-center mx-auto mb-4">
                 <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path></svg>
             </div>
-            <h3 id="deleteCourseTitle" class="text-lg font-extrabold text-slate-900">Delete One Credit Course?</h3>
+            <h3 id="deleteCourseTitle" class="text-lg font-extrabold text-slate-900">Delete Value Added Course?</h3>
             <p id="deleteCourseLabel" class="text-sm font-bold text-indigo-700 mt-1"></p>
             <div id="deleteCourseBlockedBox" class="hidden mt-3 rounded-2xl bg-amber-50 border border-amber-200 px-4 py-3 text-left">
                 <p id="deleteCourseBlockedCounts" class="text-xs font-extrabold text-amber-900"></p>
@@ -890,7 +896,7 @@
             } else {
                 form.action = `/interaction-course/one-credit-courses/${id}`;
                 iconWrap.className = 'w-12 h-12 rounded-2xl bg-rose-50 text-rose-600 border border-rose-100 flex items-center justify-center mx-auto mb-4';
-                titleEl.innerText = 'Delete One Credit Course?';
+                titleEl.innerText = 'Delete Value Added Course?';
                 blockedBox.classList.add('hidden');
                 impactEl.classList.remove('hidden');
                 impactEl.innerText = 'No faculty or students are currently enrolled. This action will permanently remove the course.';
@@ -985,7 +991,7 @@
             if (firstOption) {
                 firstOption.textContent = query
                     ? `-- ${matches.length} Matching ${matches.length === 1 ? 'Course' : 'Courses'} --`
-                    : '-- Choose a One Credit Course --';
+                    : '-- Choose a Value Added Course --';
             }
 
             if (currentVal && select.selectedOptions[0]?.hidden) {
@@ -1583,7 +1589,7 @@
             const fileInput = document.getElementById('bulkStudentExcelInput');
             const file = fileInput?.files?.[0];
             if (!currentStudentCourseId) {
-                renderBulkExcelResult(false, { success: false, message: 'Please choose a One Credit Course first in Step 1.' });
+                renderBulkExcelResult(false, { success: false, message: 'Please choose a Value Added Course first in Step 1.' });
                 return;
             }
             if (!file) {
@@ -1744,6 +1750,7 @@
             const titleEl = document.getElementById('enrolledViewTitle');
             const countPill = document.getElementById('enrolledViewCountPill');
             const addMoreBtn = document.getElementById('enrolledViewAddMoreBtn');
+            const removeAllBtn = document.getElementById('enrolledViewRemoveAllBtn');
             const tbody = document.getElementById('enrolledViewTableBody');
 
             if (header) {
@@ -1761,6 +1768,10 @@
             if (addMoreBtn) {
                 addMoreBtn.innerText = isFaculty ? '+ Enroll Faculty' : '+ Enroll Students';
                 addMoreBtn.onclick = () => isFaculty ? openFacultySection(courseId) : openStudentsSection(courseId);
+            }
+            if (removeAllBtn) {
+                removeAllBtn.innerText = isFaculty ? 'Remove All Faculty' : 'Remove All Students';
+                removeAllBtn.classList.add('hidden');
             }
             if (tbody) {
                 tbody.innerHTML = '<tr><td colspan="7" class="px-6 py-10 text-center text-xs text-slate-400 font-semibold">Loading enrolled details...</td></tr>';
@@ -1782,6 +1793,7 @@
                         ? `${cnt} Faculty`
                         : `${cnt} ${cnt === 1 ? 'Student' : 'Students'}`;
                 }
+                updateEnrolledViewRemoveAllButton();
 
                 renderEnrolledDetailsTable();
             } catch (e) {
@@ -1940,6 +1952,41 @@
             openOccModal('confirmRemoveEnrollmentModal');
         }
 
+        function updateEnrolledViewRemoveAllButton() {
+            const btn = document.getElementById('enrolledViewRemoveAllBtn');
+            if (!btn) return;
+            const cnt = (enrolledViewState.items || []).length;
+            const isFaculty = enrolledViewState.type === 'faculty';
+            btn.innerText = isFaculty ? 'Remove All Faculty' : 'Remove All Students';
+            if (cnt > 0) {
+                btn.classList.remove('hidden');
+            } else {
+                btn.classList.add('hidden');
+            }
+        }
+
+        function confirmRemoveAllEnrolledMembers() {
+            const { courseId, type, course, items } = enrolledViewState;
+            const count = (items || []).length;
+            if (!courseId || count === 0) return;
+
+            const isFaculty = type === 'faculty';
+            const courseLabel = course ? `${course.code} — ${course.name}` : 'this course';
+
+            pendingRemovalState = { source: 'enrolledViewAll', memberId: null, type, courseId };
+            document.getElementById('confirmRemoveTitle').innerText = isFaculty
+                ? 'Remove All Faculty from Course?'
+                : 'Remove All Students from Course?';
+            document.getElementById('confirmRemoveMemberLabel').innerText = isFaculty
+                ? `All ${count} Faculty Member(s)`
+                : `All ${count} Enrolled Student(s)`;
+            document.getElementById('confirmRemoveImpact').innerText = isFaculty
+                ? `Are you sure you want to remove all ${count} faculty member(s) from ${courseLabel}?`
+                : `Are you sure you want to remove all ${count} student(s) from ${courseLabel}?`;
+
+            openOccModal('confirmRemoveEnrollmentModal');
+        }
+
         async function executeConfirmedRemoval() {
             if (!pendingRemovalState) return;
             const { source, memberId } = pendingRemovalState;
@@ -1947,7 +1994,9 @@
             if (btn) btn.disabled = true;
 
             try {
-                if (source === 'enrolledView') {
+                if (source === 'enrolledViewAll') {
+                    await removeAllEnrolledMembersFromView();
+                } else if (source === 'enrolledView') {
                     await removeEnrolledMemberFromView(memberId);
                 } else if (source === 'facultySection') {
                     await unenrollSingleFaculty(memberId);
@@ -1958,6 +2007,40 @@
                 if (btn) btn.disabled = false;
                 pendingRemovalState = null;
                 closeOccModal('confirmRemoveEnrollmentModal');
+            }
+        }
+
+        async function removeAllEnrolledMembersFromView() {
+            const { courseId, type } = enrolledViewState;
+            if (!courseId) return;
+            const isFaculty = type === 'faculty';
+            const endpoint = isFaculty
+                ? `/interaction-course/one-credit-courses/${courseId}/faculty`
+                : `/interaction-course/one-credit-courses/${courseId}/students`;
+
+            try {
+                const res = await fetch(endpoint, {
+                    method: 'DELETE',
+                    headers: { 'X-CSRF-TOKEN': csrfToken, 'Accept': 'application/json' }
+                });
+                const data = await res.json();
+                showSectionAlert('enrolledViewAlert', data.message || 'Removed all.', !res.ok || !data.success);
+                if (res.ok && data.success) {
+                    enrolledViewState.items = [];
+                    const countPill = document.getElementById('enrolledViewCountPill');
+                    if (countPill) {
+                        countPill.innerText = isFaculty ? '0 Faculty' : '0 Students';
+                    }
+                    updateEnrolledViewRemoveAllButton();
+                    if (isFaculty) {
+                        updateFacultyCounts(courseId, data.enrolled_count, data.distinct_faculty_count);
+                    } else {
+                        updateStudentCounts(courseId, data.enrolled_count, data.distinct_students_count);
+                    }
+                    renderEnrolledDetailsTable();
+                }
+            } catch (e) {
+                showSectionAlert('enrolledViewAlert', 'Network error while removing members.', true);
             }
         }
 
@@ -1989,6 +2072,7 @@
                     } else {
                         updateStudentCounts(courseId, data.enrolled_count, data.distinct_students_count);
                     }
+                    updateEnrolledViewRemoveAllButton();
                     renderEnrolledDetailsTable();
                 }
             } catch (e) {

@@ -131,12 +131,35 @@
         @if(in_array($ext, ['docx', 'doc']))
             <div class="w-full flex-1 p-4 sm:p-6 overflow-auto" id="docxScrollWrapper">
                 <div id="docx-container" class="transition-transform origin-top"></div>
+                @if($isEmbedded)
+                    <div id="embeddedFinishFooter" class="max-w-3xl mx-auto mt-6 mb-4 bg-white rounded-2xl border border-emerald-200 shadow-xs px-5 py-4 flex flex-col sm:flex-row items-center justify-between gap-3">
+                        <div class="text-center sm:text-left">
+                            <p class="text-sm font-bold text-slate-900">End of Study Material</p>
+                            <p class="text-xs text-slate-500">Click Finish once you have completed reading this material.</p>
+                        </div>
+                        <button type="button" onclick="finishEmbeddedMaterial()"
+                            class="inline-flex items-center gap-2 px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-md shadow-emerald-600/20 transition-all cursor-pointer shrink-0">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"></path></svg>
+                            <span>Finish</span>
+                        </button>
+                    </div>
+                @endif
             </div>
 
         <!-- 2. PDF VIEWER (.pdf) -->
         @elseif($ext === 'pdf')
-            <div class="w-full h-full flex-1">
-                <iframe src="{{ $rawUrl }}#toolbar={{ $hideDownload ? '0&navpanes=0' : '1' }}" class="w-full h-full border-0" id="pdfIframe"></iframe>
+            <div class="w-full h-full flex-1 flex flex-col">
+                <iframe src="{{ $rawUrl }}#toolbar={{ $hideDownload ? '0&navpanes=0' : '1' }}" class="w-full flex-1 border-0" id="pdfIframe"></iframe>
+                @if($isEmbedded)
+                    <div id="embeddedFinishFooter" class="bg-white border-t border-slate-200 px-5 py-3 flex items-center justify-between gap-3 shrink-0">
+                        <p class="text-xs font-medium text-slate-600">Finished reviewing this PDF material?</p>
+                        <button type="button" onclick="finishEmbeddedMaterial()"
+                            class="inline-flex items-center gap-2 px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-sm transition-all cursor-pointer shrink-0">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"></path></svg>
+                            <span>Finish</span>
+                        </button>
+                    </div>
+                @endif
             </div>
 
         <!-- 3. EXCEL SPREADSHEET VIEWER (.xlsx / .xls / .csv) -->
@@ -147,6 +170,19 @@
                 <!-- Sheet Content Table -->
                 <div class="flex-1 bg-white rounded-2xl shadow-sm border border-slate-200 overflow-auto p-4" id="sheetContentContainer">
                     <div id="excel-table-container" class="text-xs text-slate-800"></div>
+                    @if($isEmbedded)
+                        <div id="embeddedFinishFooter" class="mt-6 bg-emerald-50/50 rounded-2xl border border-emerald-200 px-5 py-4 flex flex-col sm:flex-row items-center justify-between gap-3">
+                            <div class="text-center sm:text-left">
+                                <p class="text-sm font-bold text-slate-900">End of Spreadsheet</p>
+                                <p class="text-xs text-slate-500">Click Finish once you have completed reviewing this material.</p>
+                            </div>
+                            <button type="button" onclick="finishEmbeddedMaterial()"
+                                class="inline-flex items-center gap-2 px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-md shadow-emerald-600/20 transition-all cursor-pointer shrink-0">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"></path></svg>
+                                <span>Finish</span>
+                            </button>
+                        </div>
+                    @endif
                 </div>
             </div>
 
@@ -168,8 +204,15 @@
                         </a>
                         @else
                         <p class="text-xs font-semibold text-amber-700 bg-amber-50 border border-amber-200 rounded-xl px-4 py-3">
-                            Presentation download is disabled for One Credit Course materials.
+                            Presentation download is disabled for Value Added Course materials.
                         </p>
+                        @endif
+                        @if($isEmbedded)
+                        <button type="button" onclick="finishEmbeddedMaterial()"
+                            class="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-xs transition-all cursor-pointer">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"></path></svg>
+                            <span>Finish</span>
+                        </button>
                         @endif
                     </div>
                 </div>
@@ -177,8 +220,21 @@
 
         <!-- 5. IMAGE VIEWER (.png / .jpg / .jpeg / .webp / .svg / .gif) -->
         @elseif(in_array($ext, ['png', 'jpg', 'jpeg', 'webp', 'svg', 'gif']))
-            <div class="w-full flex-1 flex items-center justify-center p-6 overflow-auto" id="imageScrollWrapper">
-                <img src="{{ $rawUrl }}" alt="{{ $cleanTitle }}" id="previewImage" class="max-w-full max-h-[85vh] object-contain rounded-2xl shadow-lg border border-slate-200 transition-transform origin-center">
+            <div class="w-full flex-1 flex flex-col items-center p-6 overflow-auto gap-6" id="imageScrollWrapper">
+                <img src="{{ $rawUrl }}" alt="{{ $cleanTitle }}" id="previewImage" class="max-w-full max-h-[85vh] object-contain rounded-2xl shadow-lg border border-slate-200 transition-transform origin-center my-auto">
+                @if($isEmbedded)
+                    <div id="embeddedFinishFooter" class="w-full max-w-2xl bg-white rounded-2xl border border-emerald-200 shadow-xs px-5 py-4 flex flex-col sm:flex-row items-center justify-between gap-3 shrink-0">
+                        <div class="text-center sm:text-left">
+                            <p class="text-sm font-bold text-slate-900">End of Study Material</p>
+                            <p class="text-xs text-slate-500">Click Finish once you have completed reviewing this material.</p>
+                        </div>
+                        <button type="button" onclick="finishEmbeddedMaterial()"
+                            class="inline-flex items-center gap-2 px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-md shadow-emerald-600/20 transition-all cursor-pointer shrink-0">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"></path></svg>
+                            <span>Finish</span>
+                        </button>
+                    </div>
+                @endif
             </div>
 
         <!-- 6. TEXT / CODE VIEWER (.txt, .log, .json, etc.) -->
@@ -187,6 +243,19 @@
                 <div class="bg-white rounded-2xl shadow-sm border border-slate-200 max-w-4xl mx-auto p-6">
                     <pre id="rawTextContainer" class="font-mono text-xs text-slate-800 leading-relaxed whitespace-pre-wrap overflow-x-auto"></pre>
                 </div>
+                @if($isEmbedded)
+                    <div id="embeddedFinishFooter" class="max-w-4xl mx-auto mt-6 mb-4 bg-white rounded-2xl border border-emerald-200 shadow-xs px-5 py-4 flex flex-col sm:flex-row items-center justify-between gap-3">
+                        <div class="text-center sm:text-left">
+                            <p class="text-sm font-bold text-slate-900">End of Study Material</p>
+                            <p class="text-xs text-slate-500">Click Finish once you have completed reading this material.</p>
+                        </div>
+                        <button type="button" onclick="finishEmbeddedMaterial()"
+                            class="inline-flex items-center gap-2 px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-md shadow-emerald-600/20 transition-all cursor-pointer shrink-0">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"></path></svg>
+                            <span>Finish</span>
+                        </button>
+                    </div>
+                @endif
             </div>
         @endif
 
@@ -281,10 +350,12 @@
                                     <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
                                 </div>
                                 <h3 class="text-base font-bold text-slate-900">Legacy Word Document (.doc)</h3>
-                                <p class="text-xs text-slate-500 mt-1">This is an older binary Word format. Please download it or open in Microsoft Word.</p>
+                                <p class="text-xs text-slate-500 mt-1">This is an older binary Word format that cannot be previewed directly in the browser.</p>
+                                @if(!$hideDownload)
                                 <a href="{{ $downloadUrl }}" class="mt-5 inline-flex items-center gap-2 px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold transition-all shadow-xs">
                                     Download .doc File
                                 </a>
+                                @endif
                             </div>
                         `;
                     }
@@ -368,6 +439,14 @@
                 const tabs = document.querySelectorAll('#sheetTabsContainer button');
                 tabs.forEach(t => t.className = 'px-3.5 py-1.5 text-xs font-bold rounded-xl transition-all bg-white border border-slate-200 text-slate-600 hover:bg-slate-50');
                 activeBtn.className = 'px-3.5 py-1.5 text-xs font-bold rounded-xl transition-all bg-indigo-600 text-white shadow-xs';
+            }
+        }
+
+        function finishEmbeddedMaterial() {
+            if (window.parent && window.parent !== window && typeof window.parent.finishOccMaterialViewer === 'function') {
+                window.parent.finishOccMaterialViewer(@json($material->id));
+            } else {
+                window.close();
             }
         }
     </script>

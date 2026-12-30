@@ -42,7 +42,7 @@
         @endif
     </select>
     <p id="{{ $stepEmptyHintId }}" class="text-[11px] text-amber-700 dark:text-amber-300 font-medium {{ ($isInitialOcc && count($initialSteps) === 0) ? '' : 'hidden' }}">
-        0 steps configured in this One Credit Course yet. You can create steps anytime under Course Structure.
+        0 steps configured in this Value Added Course yet. You can create steps anytime under Course Structure.
     </p>
 </div>
 

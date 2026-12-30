@@ -164,7 +164,7 @@
                                     <option value="{{ $optVal }}" {{ (string) request('course_id') === (string) $optVal ? 'selected' : '' }}>
                                         {{ $c->code }} - {{ $c->name }}
                                         @if(!empty($c->is_one_credit))
-                                            [One Credit Course • 1 Credit]
+                                            [Value Added Course • 1 Credit]
                                         @elseif($c->regulation)
                                             ({{ $c->regulation->code ?: $c->regulation->name }}{{ !empty($c->regulation->curriculum) ? ' • ' . $c->regulation->curriculum : '' }})
                                         @endif
@@ -224,7 +224,7 @@
                                         </span>
                                         @if($assignment->one_credit_course_id)
                                             <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-purple-50 text-purple-700 border border-purple-200">
-                                                One Credit Course • 1 Credit
+                                                Value Added Course • 1 Credit
                                             </span>
                                         @endif
                                         @if($assignment->isPrivate())

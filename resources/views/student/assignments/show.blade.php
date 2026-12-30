@@ -76,10 +76,10 @@
                                 <span class="px-3 py-1 rounded-full text-xs font-bold bg-indigo-50 text-indigo-700 border border-indigo-100">
                                     {{ $effCourse?->code ?? 'N/A' }}
                                 </span>
-                                <span class="text-xs text-gray-500 font-medium">{{ $effCourse?->name ?? 'One Credit Course' }}</span>
+                                <span class="text-xs text-gray-500 font-medium">{{ $effCourse?->name ?? 'Value Added Course' }}</span>
                                 @if($assignment->one_credit_course_id)
                                     <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-purple-50 text-purple-700 border border-purple-200">
-                                        One Credit Course &bull; 1 Credit
+                                        Value Added Course &bull; 1 Credit
                                     </span>
                                 @endif
                                 @if($assignment->staff)
@@ -112,7 +112,28 @@
                     </div>
                 </div>
 
-                @if($submission)
+                @if($isOccAssignment && !empty($isOccMastered))
+                    <!-- VALUE ADDED COURSE 100% MASTERY COMPLETION CARD -->
+                    <div class="bg-white rounded-2xl shadow-sm border border-emerald-200 overflow-hidden p-8 text-center">
+                        <div class="w-16 h-16 rounded-2xl bg-emerald-100 text-emerald-600 flex items-center justify-center mx-auto mb-4 border border-emerald-200">
+                            <svg class="w-8 h-8" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"></path></svg>
+                        </div>
+                        <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-extrabold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                            100% Score Achieved
+                        </span>
+                        <h3 class="text-xl font-extrabold text-gray-900 mt-3">Assessment Completed!</h3>
+                        <p class="text-sm text-gray-600 mt-1.5 max-w-md mx-auto">
+                            You scored 100% on this Value Added Course assessment. The next step is now unlocked.
+                        </p>
+                        <div class="mt-6 flex items-center justify-center gap-3">
+                            <a href="{{ $backAssignmentsUrl }}" class="inline-flex items-center gap-2 px-6 py-3 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-xl shadow-md shadow-indigo-600/20 transition-all">
+                                <span>Continue to Course Steps</span>
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"></path></svg>
+                            </a>
+                        </div>
+                    </div>
+
+                @elseif(!$isOccAssignment && $submission)
                     <!-- RESULT SCORECARD & BREAKDOWN -->
                     @php
                         $percentage = ($assignment->max_marks > 0) ? round(($submission->marks_awarded / $assignment->max_marks) * 100) : 0;
@@ -287,6 +308,25 @@
                     </div>
 
                 @else
+                    @if($isOccAssignment)
+                        @php
+                            $prevPct = ($submission && $assignment->max_marks > 0)
+                                ? (int) round(($submission->marks_awarded / $assignment->max_marks) * 100)
+                                : null;
+                        @endphp
+                        <div class="rounded-xl border {{ $prevPct !== null ? 'bg-amber-50 border-amber-200' : 'bg-purple-50/70 border-purple-200' }} p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                            <div class="flex items-start sm:items-center gap-2.5 text-xs font-semibold {{ $prevPct !== null ? 'text-amber-900' : 'text-purple-900' }}">
+                                <svg class="w-4 h-4 shrink-0 mt-0.5 sm:mt-0 {{ $prevPct !== null ? 'text-amber-600' : 'text-purple-600' }}" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                                <span>
+                                    @if($prevPct !== null)
+                                        Previous attempt score: <strong>{{ $prevPct }}%</strong>. Score <strong>100%</strong> to unlock the next step — you can re-attempt until you reach 100%.
+                                    @else
+                                        Score <strong>100%</strong> on this assessment to unlock the next step. You may re-attempt until you achieve 100%.
+                                    @endif
+                                </span>
+                            </div>
+                        </div>
+                    @endif
                     <!-- INTERACTIVE MCQ QUIZ FORM -->
                     <form action="{{ route('student.assignments.submit', $assignment->id) }}" method="POST" onsubmit="return confirm('Are you sure you want to submit your answers? This test will be evaluated immediately.')" class="space-y-6">
                         @csrf
@@ -737,6 +777,73 @@
             if (modal) modal.classList.add('hidden');
         }
     </script>
+
+    @if(session('occ_incomplete_popup'))
+        @php $occPopup = session('occ_incomplete_popup'); @endphp
+        <!-- Value Added Course: Score < 100% Re-Attempt Popup -->
+        <div id="occIncompleteScoreModal"
+             class="fixed inset-0 z-[150] flex items-center justify-center bg-slate-900/65 backdrop-blur-xs p-4">
+            <div class="relative w-full max-w-md bg-white rounded-3xl shadow-2xl border border-amber-100 p-6 sm:p-7 text-center animate-fade-in">
+                <div class="w-14 h-14 rounded-2xl bg-amber-50 text-amber-600 border border-amber-200 flex items-center justify-center mx-auto mb-4">
+                    <svg class="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path></svg>
+                </div>
+
+                <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-extrabold bg-amber-100 text-amber-800 border border-amber-200">
+                    Your Score: {{ $occPopup['percentage'] }}%
+                </span>
+
+                <h3 class="text-lg sm:text-xl font-extrabold text-slate-900 mt-3">100% Score Required for Next Step</h3>
+                <p class="text-xs sm:text-sm text-slate-600 mt-2 leading-relaxed">
+                    You scored <strong>{{ $occPopup['percentage'] }}%</strong> in this attempt. You will be allowed to proceed to the next step <strong>only after scoring 100%</strong>. Please try again — you can write this assessment until you score 100%.
+                </p>
+
+                <div class="mt-6 flex flex-col sm:flex-row items-center justify-center gap-2.5">
+                    <button type="button"
+                            onclick="document.getElementById('occIncompleteScoreModal')?.remove()"
+                            class="w-full sm:w-auto px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold shadow-md shadow-indigo-600/20 transition-all cursor-pointer">
+                        Re-Attempt Assessment
+                    </button>
+                    <a href="{{ $backAssignmentsUrl }}"
+                       class="w-full sm:w-auto px-5 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold transition-colors text-center">
+                        Back to Course Steps
+                    </a>
+                </div>
+            </div>
+        </div>
+    @endif
+
+    @if(session('occ_mastered_popup'))
+        <!-- Value Added Course: 100% Mastered Popup -->
+        <div id="occMasteredScoreModal"
+             class="fixed inset-0 z-[150] flex items-center justify-center bg-slate-900/65 backdrop-blur-xs p-4">
+            <div class="relative w-full max-w-md bg-white rounded-3xl shadow-2xl border border-emerald-100 p-6 sm:p-7 text-center">
+                <div class="w-14 h-14 rounded-2xl bg-emerald-50 text-emerald-600 border border-emerald-200 flex items-center justify-center mx-auto mb-4">
+                    <svg class="w-7 h-7" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"></path></svg>
+                </div>
+
+                <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-extrabold bg-emerald-100 text-emerald-800 border border-emerald-200">
+                    Score: 100%
+                </span>
+
+                <h3 class="text-lg sm:text-xl font-extrabold text-slate-900 mt-3">Next Step Unlocked!</h3>
+                <p class="text-xs sm:text-sm text-slate-600 mt-2 leading-relaxed">
+                    Congratulations! You scored <strong>100%</strong> on this assessment. You can now proceed to the next step.
+                </p>
+
+                <div class="mt-6 flex flex-col sm:flex-row items-center justify-center gap-2.5">
+                    <a href="{{ $backAssignmentsUrl }}"
+                       class="w-full sm:w-auto px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold shadow-md shadow-indigo-600/20 transition-all text-center">
+                        Go to Course Steps &rarr;
+                    </a>
+                    <button type="button"
+                            onclick="document.getElementById('occMasteredScoreModal')?.remove()"
+                            class="w-full sm:w-auto px-5 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold transition-colors cursor-pointer">
+                        Close
+                    </button>
+                </div>
+            </div>
+        </div>
+    @endif
 
     <!-- Lightbox Image Viewer Modal -->
     <div id="imageViewerModal" class="fixed inset-0 z-[120] hidden flex items-center justify-center bg-black/80 backdrop-blur-md p-4 transition-all" onclick="closeImageViewer()">

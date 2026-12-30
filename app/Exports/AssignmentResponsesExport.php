@@ -114,7 +114,7 @@ class AssignmentStudentSummarySheet implements FromArray, WithHeadings, WithTitl
                 trim($student->first_name . ' ' . $student->last_name),
                 $student->profile->email ?? ($student->email ?? 'N/A'),
                 $courseModel?->code ?? 'N/A',
-                $courseModel?->name ?? 'One Credit Course',
+                $courseModel?->name ?? 'Value Added Course',
                 $this->assignment->title,
                 $hasSubmitted ? 'Submitted & Graded' : 'Pending Submission',
                 $hasSubmitted ? $marksObtained : '0',

@@ -91,7 +91,7 @@
                                             <div class="flex items-center gap-1.5 flex-wrap justify-end">
                                                 @if($isOccCourse)
                                                     <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-purple-100 text-purple-800 border border-purple-200">
-                                                        One Credit Course &bull; 1 Credit
+                                                        Value Added Course &bull; 1 Credit
                                                     </span>
                                                 @else
                                                     <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold {{ $course->department_id === 'dep_cs' ? 'bg-blue-100 text-blue-800' : 'bg-indigo-100 text-indigo-800' }}">

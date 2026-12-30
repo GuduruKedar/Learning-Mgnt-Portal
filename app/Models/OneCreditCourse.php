@@ -20,11 +20,13 @@ class OneCreditCourse extends Model
         'academic_year',
         'semester',
         'status',
+        'is_visible_to_students',
         'created_by',
     ];
 
     protected $casts = [
         'credits' => 'integer',
+        'is_visible_to_students' => 'boolean',
     ];
 
     public function department()
@@ -93,9 +95,40 @@ class OneCreditCourse extends Model
             ->orderBy('id');
     }
 
+    public const DEFAULT_STEP_COUNT = 8;
+
     public function stepDivisions()
     {
         return $this->hasMany(OneCreditCourseStepDivision::class, 'one_credit_course_id');
+    }
+
+    /**
+     * Populate 8 default ordered learning steps ("Step 1".."Step 8") when the course has none.
+     */
+    public function ensureDefaultSteps(?int $creatorId = null): void
+    {
+        if ($this->steps()->exists()) {
+            return;
+        }
+
+        $ownerId = $creatorId
+            ?: $this->created_by
+            ?: $this->faculty()->value('users.id')
+            ?: User::orderBy('id')->value('id');
+
+        if (!$ownerId) {
+            return;
+        }
+
+        for ($i = 1; $i <= self::DEFAULT_STEP_COUNT; $i++) {
+            OneCreditCourseStep::create([
+                'one_credit_course_id' => $this->id,
+                'title'                => "Step {$i}",
+                'description'          => null,
+                'step_order'           => $i,
+                'created_by'           => $ownerId,
+            ]);
+        }
     }
 
     protected static function booted()

@@ -9,8 +9,10 @@ use App\Models\AssignmentSubmission;
 use App\Models\Course;
 use App\Models\OneCreditCourse;
 use App\Models\User;
+use App\Services\OneCreditCourseProgressService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 
 class StudentAssignmentController extends Controller
 {
@@ -136,9 +138,15 @@ class StudentAssignmentController extends Controller
 
         $lockState = $this->evaluateOneCreditLock($assignment, $user);
         if ($lockState['is_locked']) {
+            $reason = $lockState['blocking_reason'] ?? 'step_locked';
+            if ($reason === 'materials_pending') {
+                $stepName = !empty($lockState['step_title']) ? " in \"{$lockState['step_title']}\"" : '';
+                return redirect()->route('student.one_credit_courses.materials', $assignment->one_credit_course_id)
+                    ->with('error', "Please finish all study materials{$stepName} first before writing this assessment.");
+            }
             $blockingTitle = $lockState['blocking_assignment']?->title ?? 'the previous assessment';
             return redirect()->route('student.one_credit_courses.materials', $assignment->one_credit_course_id)
-                ->with('error', "This One Credit Course assessment is locked. Please complete \"{$blockingTitle}\" first to unlock it.");
+                ->with('error', "This Value Added Course assessment is locked. Score 100% in \"{$blockingTitle}\" first to unlock it.");
         }
 
         $assignment->load(['course.department', 'oneCreditCourse.department', 'staff', 'questions']);
@@ -146,6 +154,10 @@ class StudentAssignmentController extends Controller
             ->where('student_id', $user->id)
             ->with(['answers.question'])
             ->first();
+
+        $isOccMastered = !empty($assignment->one_credit_course_id)
+            ? OneCreditCourseProgressService::isAssignmentMastered($assignment, $submission)
+            : (bool) $submission;
 
         $userAnswersByQuestionId = [];
         $correctCount = 0;
@@ -180,6 +192,7 @@ class StudentAssignmentController extends Controller
         return view('student.assignments.show', compact(
             'assignment',
             'submission',
+            'isOccMastered',
             'userAnswersByQuestionId',
             'correctCount',
             'incorrectCount',
@@ -201,18 +214,29 @@ class StudentAssignmentController extends Controller
 
         $lockState = $this->evaluateOneCreditLock($assignment, $user);
         if ($lockState['is_locked']) {
+            $reason = $lockState['blocking_reason'] ?? 'step_locked';
+            if ($reason === 'materials_pending') {
+                $stepName = !empty($lockState['step_title']) ? " in \"{$lockState['step_title']}\"" : '';
+                return redirect()->route('student.one_credit_courses.materials', $assignment->one_credit_course_id)
+                    ->with('error', "Submission blocked: finish all study materials{$stepName} first before writing this assessment.");
+            }
             $blockingTitle = $lockState['blocking_assignment']?->title ?? 'the previous assessment';
             return redirect()->route('student.one_credit_courses.materials', $assignment->one_credit_course_id)
-                ->with('error', "Submission blocked: please complete \"{$blockingTitle}\" first to unlock this One Credit Course assessment.");
+                ->with('error', "Submission blocked: score 100% in \"{$blockingTitle}\" first to unlock this Value Added Course assessment.");
         }
+
+        $assignment->loadMissing('questions');
+        $isOcc = !empty($assignment->one_credit_course_id);
 
         $submission = AssignmentSubmission::where('assignment_id', $assignment->id)
             ->where('student_id', $user->id)
             ->first();
 
-        if ($submission) {
+        if ($submission && (!$isOcc || OneCreditCourseProgressService::isAssignmentMastered($assignment, $submission))) {
             return redirect()->route('student.assignments.show', $assignment->id)
-                ->with('error', 'You have already submitted this assignment.');
+                ->with('error', $isOcc
+                    ? 'You have already achieved 100% on this assessment.'
+                    : 'You have already submitted this assignment.');
         }
 
         $answersInput = $request->input('answers', []);
@@ -222,79 +246,119 @@ class StudentAssignmentController extends Controller
         $totalScore = 0;
         $maxPossible = $assignment->max_marks ?: $assignment->recalculateMaxMarks();
 
-        $submission = AssignmentSubmission::create([
-            'assignment_id' => $assignment->id,
-            'student_id' => $user->id,
-            'submitted_at' => now(),
-            'status' => 'graded',
-            'marks_awarded' => 0,
-            'graded_at' => now(),
-            'feedback' => 'Auto-evaluated upon submission.',
-        ]);
-
-        foreach ($questions as $question) {
-            if ($question->isCoding()) {
-                $qCodeData = $codeAnswersInput[$question->id] ?? [];
-                $submittedCode = is_array($qCodeData) ? ($qCodeData['code'] ?? '') : (string)$qCodeData;
-                $submittedLang = is_array($qCodeData) ? ($qCodeData['language'] ?? 'python') : 'python';
-
-                $isCorrect = false;
-                $marksEarned = 0;
-                $testCaseResults = [];
-                $execOutput = '';
-
-                if (!empty(trim($submittedCode))) {
-                    $testCases = is_array($question->test_cases) ? $question->test_cases : [];
-                    $eval = $codeExecutor->runTestCases($submittedLang, $submittedCode, $testCases, $question->marks);
-
-                    $isCorrect = !empty($eval['passed']);
-                    $marksEarned = (int)($eval['score'] ?? 0);
-                    $testCaseResults = $eval['results'] ?? [];
-                    $execOutput = "Passed {$eval['passed_count']} / {$eval['total_test_cases']} Test Cases.";
-                    $totalScore += $marksEarned;
-                }
-
-                AssignmentAnswer::create([
-                    'submission_id' => $submission->id,
-                    'question_id' => $question->id,
-                    'selected_option' => null,
-                    'code' => $submittedCode,
-                    'language' => $submittedLang,
-                    'test_case_results' => $testCaseResults,
-                    'code_output' => $execOutput,
-                    'is_correct' => $isCorrect,
-                    'marks_awarded' => $marksEarned,
+        DB::transaction(function () use (
+            &$submission,
+            $assignment,
+            $user,
+            $questions,
+            $answersInput,
+            $codeAnswersInput,
+            $codeExecutor,
+            &$totalScore
+        ) {
+            if ($submission) {
+                $submission->answers()->delete();
+                $submission->update([
+                    'submitted_at' => now(),
+                    'status' => 'graded',
+                    'marks_awarded' => 0,
+                    'graded_at' => now(),
+                    'feedback' => 'Auto-evaluated upon re-attempt.',
                 ]);
-
             } else {
-                // MCQ evaluation
-                $selected = isset($answersInput[$question->id]) ? strtoupper(trim((string)$answersInput[$question->id])) : null;
-                $isCorrect = false;
-                $marksEarned = 0;
-
-                if ($selected && in_array($selected, ['A', 'B', 'C', 'D'])) {
-                    if ($selected === $question->correct_option) {
-                        $isCorrect = true;
-                        $marksEarned = $question->marks;
-                        $totalScore += $marksEarned;
-                    }
-                } else {
-                    $selected = null;
-                }
-
-                AssignmentAnswer::create([
-                    'submission_id' => $submission->id,
-                    'question_id' => $question->id,
-                    'selected_option' => $selected,
-                    'is_correct' => $isCorrect,
-                    'marks_awarded' => $marksEarned,
+                $submission = AssignmentSubmission::create([
+                    'assignment_id' => $assignment->id,
+                    'student_id' => $user->id,
+                    'submitted_at' => now(),
+                    'status' => 'graded',
+                    'marks_awarded' => 0,
+                    'graded_at' => now(),
+                    'feedback' => 'Auto-evaluated upon submission.',
                 ]);
             }
-        }
 
-        $submission->update([
-            'marks_awarded' => $totalScore,
-        ]);
+            foreach ($questions as $question) {
+                if ($question->isCoding()) {
+                    $qCodeData = $codeAnswersInput[$question->id] ?? [];
+                    $submittedCode = is_array($qCodeData) ? ($qCodeData['code'] ?? '') : (string)$qCodeData;
+                    $submittedLang = is_array($qCodeData) ? ($qCodeData['language'] ?? 'python') : 'python';
+
+                    $isCorrect = false;
+                    $marksEarned = 0;
+                    $testCaseResults = [];
+                    $execOutput = '';
+
+                    if (!empty(trim($submittedCode))) {
+                        $testCases = is_array($question->test_cases) ? $question->test_cases : [];
+                        $eval = $codeExecutor->runTestCases($submittedLang, $submittedCode, $testCases, $question->marks);
+
+                        $isCorrect = !empty($eval['passed']);
+                        $marksEarned = (int)($eval['score'] ?? 0);
+                        $testCaseResults = $eval['results'] ?? [];
+                        $execOutput = "Passed {$eval['passed_count']} / {$eval['total_test_cases']} Test Cases.";
+                        $totalScore += $marksEarned;
+                    }
+
+                    AssignmentAnswer::create([
+                        'submission_id' => $submission->id,
+                        'question_id' => $question->id,
+                        'selected_option' => null,
+                        'code' => $submittedCode,
+                        'language' => $submittedLang,
+                        'test_case_results' => $testCaseResults,
+                        'code_output' => $execOutput,
+                        'is_correct' => $isCorrect,
+                        'marks_awarded' => $marksEarned,
+                    ]);
+                } else {
+                    // MCQ evaluation
+                    $selected = isset($answersInput[$question->id]) ? strtoupper(trim((string)$answersInput[$question->id])) : null;
+                    $isCorrect = false;
+                    $marksEarned = 0;
+
+                    if ($selected && in_array($selected, ['A', 'B', 'C', 'D'])) {
+                        if ($selected === $question->correct_option) {
+                            $isCorrect = true;
+                            $marksEarned = $question->marks;
+                            $totalScore += $marksEarned;
+                        }
+                    } else {
+                        $selected = null;
+                    }
+
+                    AssignmentAnswer::create([
+                        'submission_id' => $submission->id,
+                        'question_id' => $question->id,
+                        'selected_option' => $selected,
+                        'is_correct' => $isCorrect,
+                        'marks_awarded' => $marksEarned,
+                    ]);
+                }
+            }
+
+            $submission->update([
+                'marks_awarded' => $totalScore,
+            ]);
+        });
+
+        if ($isOcc) {
+            $percentage = ($maxPossible > 0) ? (int) round(($totalScore / $maxPossible) * 100) : 100;
+            $isMastered = ($maxPossible <= 0) || ((float) $totalScore >= (float) $maxPossible);
+
+            if (!$isMastered) {
+                return redirect()->route('student.assignments.show', $assignment->id)
+                    ->with('occ_incomplete_popup', [
+                        'percentage' => $percentage,
+                        'course_id' => $assignment->one_credit_course_id,
+                    ]);
+            }
+
+            return redirect()->route('student.assignments.show', $assignment->id)
+                ->with('occ_mastered_popup', [
+                    'percentage' => 100,
+                    'course_id' => $assignment->one_credit_course_id,
+                ]);
+        }
 
         return redirect()->route('student.assignments.show', $assignment->id)
             ->with('success', "Assignment submitted! You scored {$totalScore} / {$maxPossible} Marks.");
@@ -379,15 +443,24 @@ class StudentAssignmentController extends Controller
      */
     private function studentHasAssignmentAccess(User $user, Assignment $assignment): bool
     {
-        if ($assignment->assignedStudents()->where('users.id', $user->id)->exists()) {
-            return true;
+        if ($assignment->one_credit_course_id) {
+            $occVisible = OneCreditCourse::where('id', $assignment->one_credit_course_id)
+                ->where('status', 'active')
+                ->where('is_visible_to_students', true)
+                ->exists();
+
+            if (!$occVisible) {
+                return false;
+            }
+
+            return $assignment->assignedStudents()->where('users.id', $user->id)->exists()
+                || OneCreditCourse::where('id', $assignment->one_credit_course_id)
+                    ->whereHas('students', fn($q) => $q->where('users.id', $user->id))
+                    ->exists();
         }
 
-        if ($assignment->one_credit_course_id) {
-            return OneCreditCourse::where('id', $assignment->one_credit_course_id)
-                ->where('status', 'active')
-                ->whereHas('students', fn($q) => $q->where('users.id', $user->id))
-                ->exists();
+        if ($assignment->assignedStudents()->where('users.id', $user->id)->exists()) {
+            return true;
         }
 
         if ($assignment->course_id) {

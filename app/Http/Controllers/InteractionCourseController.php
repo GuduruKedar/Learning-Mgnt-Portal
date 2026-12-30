@@ -23,7 +23,7 @@ class InteractionCourseController extends Controller
     private function ensureSuperAdmin(): void
     {
         if (!Auth::check() || Auth::user()->role !== 'sa') {
-            abort(403, 'Unauthorized. Only Super Admin can manage One Credit Courses.');
+            abort(403, 'Unauthorized. Only Super Admin can manage Value Added Courses.');
         }
     }
 
@@ -82,23 +82,29 @@ class InteractionCourseController extends Controller
         $courseCode = strtoupper(trim($validated['code']));
         if (OneCreditCourse::whereRaw('UPPER(TRIM(code)) = ?', [$courseCode])->exists()) {
             return back()->withInput()->withErrors([
-                'code' => "A One Credit Course with code '{$courseCode}' already exists.",
+                'code' => "A Value Added Course with code '{$courseCode}' already exists.",
             ]);
         }
 
-        $course = OneCreditCourse::create([
-            'code'       => $courseCode,
-            'name'       => trim($validated['name']),
-            'credits'    => 1,
-            'status'     => $validated['status'],
-            'created_by' => Auth::id(),
-        ]);
+        $course = DB::transaction(function () use ($courseCode, $validated) {
+            $created = OneCreditCourse::create([
+                'code'                   => $courseCode,
+                'name'                   => trim($validated['name']),
+                'credits'                => 1,
+                'status'                 => $validated['status'],
+                'is_visible_to_students' => false,
+                'created_by'             => Auth::id(),
+            ]);
+            $created->ensureDefaultSteps(Auth::id());
+
+            return $created;
+        });
 
         ActivityLogger::log(
             'one_credit_course_created',
-            'One Credit Course Created',
+            'Value Added Course Created',
             'Interaction Course',
-            "Super Admin created One Credit Course '{$course->name}' ({$course->code}).",
+            "Super Admin created Value Added Course '{$course->name}' ({$course->code}).",
             'success',
             [
                 'entity_type' => 'OneCreditCourse',
@@ -108,7 +114,7 @@ class InteractionCourseController extends Controller
         );
 
         return redirect()->route('interaction.one_credit_courses.index')
-            ->with('success', "One Credit Course '{$course->code} - {$course->name}' created successfully.");
+            ->with('success', "Value Added Course '{$course->code} - {$course->name}' created successfully.");
     }
 
     /**
@@ -129,7 +135,7 @@ class InteractionCourseController extends Controller
         $courseCode = strtoupper(trim($validated['code']));
         if (OneCreditCourse::where('id', '!=', $course->id)->whereRaw('UPPER(TRIM(code)) = ?', [$courseCode])->exists()) {
             return back()->withInput()->withErrors([
-                'code' => "Another One Credit Course with code '{$courseCode}' already exists.",
+                'code' => "Another Value Added Course with code '{$courseCode}' already exists.",
             ]);
         }
 
@@ -145,9 +151,9 @@ class InteractionCourseController extends Controller
 
         ActivityLogger::log(
             'one_credit_course_updated',
-            'One Credit Course Updated',
+            'Value Added Course Updated',
             'Interaction Course',
-            "Super Admin updated One Credit Course '{$course->name}' ({$course->code}).",
+            "Super Admin updated Value Added Course '{$course->name}' ({$course->code}).",
             'info',
             [
                 'entity_type' => 'OneCreditCourse',
@@ -157,7 +163,7 @@ class InteractionCourseController extends Controller
         );
 
         return redirect()->route('interaction.one_credit_courses.index')
-            ->with('success', "One Credit Course '{$course->code} - {$course->name}' updated successfully.");
+            ->with('success', "Value Added Course '{$course->code} - {$course->name}' updated successfully.");
     }
 
     /**
@@ -188,7 +194,7 @@ class InteractionCourseController extends Controller
                 : ($facultyCount > 0 ? 'faculty' : 'students');
 
             return redirect()->route('interaction.one_credit_courses.index')
-                ->with('error', "Cannot delete One Credit Course '{$courseCode} - {$courseName}' because {$enrolledSummary} {$verb} currently enrolled. Please unenroll all {$unenrollTarget} first before deleting this course.");
+                ->with('error', "Cannot delete Value Added Course '{$courseCode} - {$courseName}' because {$enrolledSummary} {$verb} currently enrolled. Please unenroll all {$unenrollTarget} first before deleting this course.");
         }
 
         DB::transaction(function () use ($course) {
@@ -197,9 +203,9 @@ class InteractionCourseController extends Controller
 
         ActivityLogger::log(
             'one_credit_course_deleted',
-            'One Credit Course Deleted',
+            'Value Added Course Deleted',
             'Interaction Course',
-            "Super Admin deleted One Credit Course '{$courseName}' ({$courseCode}). Detached {$facultyCount} faculty and {$studentsCount} student(s).",
+            "Super Admin deleted Value Added Course '{$courseName}' ({$courseCode}). Detached {$facultyCount} faculty and {$studentsCount} student(s).",
             'warning',
             [
                 'entity_type' => 'OneCreditCourse',
@@ -208,7 +214,7 @@ class InteractionCourseController extends Controller
         );
 
         return redirect()->route('interaction.one_credit_courses.index')
-            ->with('success', "One Credit Course '{$courseCode} - {$courseName}' deleted successfully.");
+            ->with('success', "Value Added Course '{$courseCode} - {$courseName}' deleted successfully.");
     }
 
     /**
@@ -372,7 +378,7 @@ class InteractionCourseController extends Controller
         if ($newCount > 0) {
             ActivityLogger::log(
                 'one_credit_faculty_enrolled',
-                'Faculty Enrolled in One Credit Course',
+                'Faculty Enrolled in Value Added Course',
                 'Interaction Course',
                 "Super Admin enrolled {$newCount} faculty member(s) into '{$course->code} - {$course->name}'.",
                 'success',
@@ -410,7 +416,7 @@ class InteractionCourseController extends Controller
 
         ActivityLogger::log(
             'one_credit_faculty_unenrolled',
-            'Faculty Unenrolled from One Credit Course',
+            'Faculty Unenrolled from Value Added Course',
             'Interaction Course',
             "Super Admin removed faculty '{$faculty->username}' from '{$course->code} - {$course->name}'.",
             'info',
@@ -426,6 +432,44 @@ class InteractionCourseController extends Controller
             'enrolled_count'         => $totalEnrolled,
             'distinct_faculty_count' => OneCreditCourseFaculty::distinct('faculty_id')->count('faculty_id'),
             'message'                => "Removed faculty '{$faculty->username}' from {$course->code}.",
+        ]);
+    }
+
+    /**
+     * Remove/unenroll ALL faculty members from a Value Added Course at once (Super Admin only).
+     */
+    public function unenrollAllFaculty($id)
+    {
+        $this->ensureSuperAdmin();
+
+        $course = OneCreditCourse::findOrFail($id);
+        $removedCount = $course->faculty()->count();
+
+        if ($removedCount > 0) {
+            $course->faculty()->detach();
+
+            ActivityLogger::log(
+                'one_credit_faculty_unenrolled_all',
+                'All Faculty Unenrolled from Value Added Course',
+                'Interaction Course',
+                "Super Admin removed all {$removedCount} faculty member(s) from '{$course->code} - {$course->name}'.",
+                'warning',
+                [
+                    'entity_type' => 'OneCreditCourse',
+                    'entity_id'   => $course->id,
+                    'entity_name' => "{$course->code} - {$course->name}",
+                ]
+            );
+        }
+
+        return response()->json([
+            'success'                => true,
+            'removed_count'          => $removedCount,
+            'enrolled_count'         => 0,
+            'distinct_faculty_count' => OneCreditCourseFaculty::distinct('faculty_id')->count('faculty_id'),
+            'message'                => $removedCount > 0
+                ? "Removed all {$removedCount} faculty member(s) from {$course->code}."
+                : "No faculty members were enrolled in {$course->code}.",
         ]);
     }
 
@@ -549,7 +593,7 @@ class InteractionCourseController extends Controller
         if ($newCount > 0) {
             ActivityLogger::log(
                 'one_credit_students_enrolled',
-                'Students Enrolled in One Credit Course',
+                'Students Enrolled in Value Added Course',
                 'Interaction Course',
                 "Super Admin enrolled {$newCount} student(s) into '{$course->code} - {$course->name}'.",
                 'success',
@@ -836,7 +880,7 @@ class InteractionCourseController extends Controller
         if ($newCount > 0) {
             ActivityLogger::log(
                 'one_credit_students_bulk_enrolled',
-                'Students Bulk-Enrolled in One Credit Course',
+                'Students Bulk-Enrolled in Value Added Course',
                 'Interaction Course',
                 "Super Admin bulk-enrolled {$newCount} student(s) via {$sourceLabel} into '{$course->code} - {$course->name}'.",
                 'success',
@@ -978,7 +1022,7 @@ class InteractionCourseController extends Controller
 
         ActivityLogger::log(
             'one_credit_student_unenrolled',
-            'Student Unenrolled from One Credit Course',
+            'Student Unenrolled from Value Added Course',
             'Interaction Course',
             "Super Admin removed student '{$student->username}' from '{$course->code} - {$course->name}'.",
             'info',
@@ -998,6 +1042,44 @@ class InteractionCourseController extends Controller
     }
 
     /**
+     * Remove/unenroll ALL students from a Value Added Course at once (Super Admin only).
+     */
+    public function unenrollAllStudents($id)
+    {
+        $this->ensureSuperAdmin();
+
+        $course = OneCreditCourse::findOrFail($id);
+        $removedCount = $course->students()->count();
+
+        if ($removedCount > 0) {
+            $course->students()->detach();
+
+            ActivityLogger::log(
+                'one_credit_students_unenrolled_all',
+                'All Students Unenrolled from Value Added Course',
+                'Interaction Course',
+                "Super Admin removed all {$removedCount} student(s) from '{$course->code} - {$course->name}'.",
+                'warning',
+                [
+                    'entity_type' => 'OneCreditCourse',
+                    'entity_id'   => $course->id,
+                    'entity_name' => "{$course->code} - {$course->name}",
+                ]
+            );
+        }
+
+        return response()->json([
+            'success'                 => true,
+            'removed_count'           => $removedCount,
+            'enrolled_count'          => 0,
+            'distinct_students_count' => OneCreditCourseStudent::distinct('student_id')->count('student_id'),
+            'message'                 => $removedCount > 0
+                ? "Removed all {$removedCount} student(s) from {$course->code}."
+                : "No students were enrolled in {$course->code}.",
+        ]);
+    }
+
+    /**
      * Allow an assigned faculty member to view students enrolled in their One Credit Course.
      */
     public function facultyEnrolledStudents(Request $request, $id)
@@ -1010,7 +1092,7 @@ class InteractionCourseController extends Controller
 
         $isAssigned = $course->faculty()->where('users.id', Auth::id())->exists();
         if (!$isAssigned) {
-            abort(403, 'You are not assigned to this One Credit Course.');
+            abort(403, 'You are not assigned to this Value Added Course.');
         }
 
         $search = trim((string) $request->query('search', ''));

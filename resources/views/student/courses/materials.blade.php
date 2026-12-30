@@ -3,6 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>Course Materials - {{ $course->name }} - LMS</title>
     <script src="{{ asset('js/tailwindcss.js') }}"></script>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -48,12 +49,14 @@
                     @endif
                 </div>
 
+                @include('partials.flash_messages')
+
                 <!-- Page Header -->
                 <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-6 gap-4">
                     <div>
                         <h1 class="text-2xl font-bold text-gray-900 dark:text-white tracking-tight">{{ $course->name }}</h1>
                         @if(!empty($isOneCreditCourse))
-                            <p class="text-sm text-purple-700 dark:text-purple-400 font-semibold mt-1">{{ $course->code }} &bull; One Credit Course &bull; {{ $course->credits ?? 1 }} Credit</p>
+                            <p class="text-sm text-purple-700 dark:text-purple-400 font-semibold mt-1">{{ $course->code }} &bull; Value Added Course &bull; {{ $course->credits ?? 1 }} Credit</p>
                         @elseif($course->department_id === 'dep_cs')
                             <p class="text-sm text-blue-600 dark:text-blue-400 font-medium mt-1">{{ $course->code }} &bull; {{ $course->semester ?? 'General Studies' }} &bull; Civil Services Academy</p>
                         @else
@@ -217,7 +220,7 @@
                                         </div>
                                         <p class="text-sm font-bold text-gray-800 dark:text-white">Step {{ $sNum }} is Locked</p>
                                         <p class="text-xs text-gray-500 dark:text-slate-400 mt-1 max-w-lg mx-auto">
-                                            Complete
+                                            Score <strong>100%</strong> in
                                             <strong>{{ $stepItem['blocking_assignment']?->title ?? 'the previous assessment' }}</strong>
                                             @if($stepItem['blocking_step'])
                                                 in <strong>{{ $stepItem['blocking_step']->title }}</strong>
@@ -244,9 +247,18 @@
                                                 @if($stepItem['materials']->isNotEmpty())
                                                     <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
                                                         @foreach($stepItem['materials'] as $mItem)
-                                                            <div class="p-3.5 rounded-xl bg-gray-50/80 dark:bg-[#1C2128] border border-gray-200/80 dark:border-[#273244] flex items-center justify-between gap-3">
+                                                            @php
+                                                                $isMatFinished = in_array((int) $mItem->id, $completedMaterialIds ?? [], true);
+                                                            @endphp
+                                                            <div id="occ-mat-item-{{ $mItem->id }}"
+                                                                 data-step-num="{{ $sNum }}"
+                                                                 data-material-finished="{{ $isMatFinished ? '1' : '0' }}"
+                                                                 class="occ-step-mat-item p-3.5 rounded-xl bg-gray-50/80 dark:bg-[#1C2128] border border-gray-200/80 dark:border-[#273244] flex items-center justify-between gap-3">
                                                                 <div class="min-w-0">
-                                                                    <p class="text-xs font-bold text-gray-900 dark:text-white truncate">{{ $mItem->title }}</p>
+                                                                    <div class="flex items-center gap-1.5 flex-wrap">
+                                                                        <p class="text-xs font-bold text-gray-900 dark:text-white truncate">{{ $mItem->title }}</p>
+                                                                        <span id="occ-mat-finished-badge-{{ $mItem->id }}" class="{{ $isMatFinished ? '' : 'hidden' }} px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-100 text-emerald-700 border border-emerald-200 shrink-0">&#10003; Finished</span>
+                                                                    </div>
                                                                     <p class="text-[11px] text-gray-500 dark:text-slate-400 mt-0.5 truncate">
                                                                         <span class="uppercase font-bold text-indigo-600 dark:text-indigo-400">{{ $mItem->platform ?: $mItem->type }}</span>
                                                                         &bull; 📂 {{ $mItem->effective_division }}
@@ -254,9 +266,13 @@
                                                                 </div>
                                                                 <div class="flex items-center gap-1.5 shrink-0">
                                                                     @if($mItem->type === 'link')
-                                                                        <a href="{{ $mItem->url_or_path }}" target="_blank" class="px-2.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-[11px]">Open</a>
+                                                                        <a href="{{ $mItem->url_or_path }}" target="_blank"
+                                                                           onclick="markOccMaterialFinished({{ $mItem->id }})"
+                                                                           class="px-2.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-[11px]">Open</a>
                                                                     @else
                                                                         <button type="button"
+                                                                            data-material-id="{{ $mItem->id }}"
+                                                                            data-step-num="{{ $sNum }}"
                                                                             data-view-url="{{ route('materials.view', $mItem->id) }}?embedded=1"
                                                                             data-view-title="{{ $mItem->title }}"
                                                                             onclick="openOccMaterialViewerFromButton(this)"
@@ -274,30 +290,50 @@
 
                                         <!-- Assessments for this Step -->
                                         @if($stepItem['assignments']->isNotEmpty())
+                                            @php
+                                                $allMatDone = !empty($stepItem['all_materials_finished']);
+                                                $unfinishedMatCount = (int) ($stepItem['unfinished_materials_count'] ?? 0);
+                                            @endphp
                                             <div class="space-y-2.5 pt-3 border-t border-gray-100 dark:border-[#273244]">
-                                                <p class="text-xs font-extrabold uppercase tracking-wider text-purple-700 dark:text-purple-300">Step Assessment</p>
+                                                <div class="flex flex-wrap items-center justify-between gap-2">
+                                                    <p class="text-xs font-extrabold uppercase tracking-wider text-purple-700 dark:text-purple-300">Step Assessment</p>
+                                                    <span id="occ-step-mat-lock-banner-{{ $sNum }}" class="{{ $allMatDone ? 'hidden' : '' }} inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-50 text-amber-800 border border-amber-200">
+                                                        Finish all {{ $stepItem['materials']->count() }} study material(s) above (<span id="occ-step-mat-rem-{{ $sNum }}">{{ $unfinishedMatCount }}</span> remaining) to unlock assessment
+                                                    </span>
+                                                </div>
                                                 <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
                                                     @foreach($stepItem['assignments'] as $sAssign)
-                                                        @php $sub = $submissionsByAssignment->get($sAssign->id); @endphp
+                                                        @php
+                                                            $sub = $submissionsByAssignment->get($sAssign->id);
+                                                            $subMaxMarks = (float) ($sAssign->max_marks ?: $sAssign->questions->sum('marks'));
+                                                            $isSubMastered = $sub && ($subMaxMarks <= 0 || (float) $sub->marks_awarded >= $subMaxMarks);
+                                                            $subPct = ($sub && $subMaxMarks > 0) ? (int) round(($sub->marks_awarded / $subMaxMarks) * 100) : 0;
+                                                        @endphp
                                                         <div class="p-4 rounded-xl bg-purple-50/50 dark:bg-purple-950/20 border border-purple-200/80 dark:border-purple-800/50 flex items-center justify-between gap-3">
                                                             <div class="min-w-0">
                                                                 <h5 class="text-sm font-bold text-gray-900 dark:text-white truncate">{{ $sAssign->title }}</h5>
                                                                 <p class="text-[11px] text-gray-500 mt-0.5">
                                                                     {{ $sAssign->questions->count() }} Questions &bull; {{ $sAssign->max_marks }} Marks
-                                                                    @if($sub)
-                                                                        &bull; <span class="font-bold text-emerald-700">Completed ({{ $sub->marks_awarded }} / {{ $sAssign->max_marks }})</span>
+                                                                    @if($isSubMastered)
+                                                                        &bull; <span class="font-bold text-emerald-700">&#10003; Completed (100%)</span>
+                                                                    @elseif($sub)
+                                                                        &bull; <span class="font-bold text-amber-700">Last Score: {{ $subPct }}% (100% required to unlock next step)</span>
+                                                                    @elseif($sAssign->isPastDue())
+                                                                        &bull; <span class="font-semibold text-amber-600">Deadline Passed</span>
                                                                     @endif
                                                                 </p>
                                                             </div>
-                                                            @if($sub)
+                                                            @if($isSubMastered)
                                                                 <a href="{{ route('student.assignments.show', $sAssign->id) }}" class="px-3 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl shrink-0">
-                                                                    Review &rarr;
+                                                                    Completed (100%)
                                                                 </a>
-                                                            @elseif($sAssign->isPastDue())
-                                                                <span class="px-3 py-2 bg-gray-200 text-gray-600 text-xs font-bold rounded-xl shrink-0">Closed</span>
                                                             @else
-                                                                <a href="{{ route('student.assignments.show', $sAssign->id) }}" class="px-3 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-xl shrink-0">
-                                                                    Start Assessment &rarr;
+                                                                <span class="occ-step-assess-locked-{{ $sNum }} {{ $allMatDone ? 'hidden' : '' }} inline-flex items-center gap-1.5 px-3 py-2 bg-amber-100 text-amber-800 border border-amber-200 text-xs font-bold rounded-xl shrink-0">
+                                                                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"></path></svg>
+                                                                    Finish Materials First
+                                                                </span>
+                                                                <a href="{{ route('student.assignments.show', $sAssign->id) }}" class="occ-step-assess-btn-{{ $sNum }} {{ $allMatDone ? '' : 'hidden' }} px-3 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-xl shrink-0">
+                                                                    {{ $sub ? 'Re-Attempt Assessment' : 'Start Assessment' }} &rarr;
                                                                 </a>
                                                             @endif
                                                         </div>
@@ -318,7 +354,7 @@
                             <svg class="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h7"></path></svg>
                         </div>
                         <h3 class="text-base font-extrabold text-gray-900 dark:text-white">No Learning Steps Added Yet</h3>
-                        <p class="mt-1 text-xs text-gray-500 dark:text-slate-400 max-w-md mx-auto">Your faculty has not set up the step-by-step learning modules for this One Credit Course yet.</p>
+                        <p class="mt-1 text-xs text-gray-500 dark:text-slate-400 max-w-md mx-auto">Your faculty has not set up the step-by-step learning modules for this Value Added Course yet.</p>
                     </div>
                 @endif
 
@@ -1204,6 +1240,65 @@
             frame.src = url;
             modal.classList.remove('hidden');
             document.body.classList.add('overflow-hidden');
+        };
+
+        const OCC_CSRF_TOKEN = @json(csrf_token());
+
+        window.updateOccStepAssessmentUnlockUI = function(stepNum) {
+            if (!stepNum) return;
+            const matItems = document.querySelectorAll('.occ-step-mat-item[data-step-num="' + stepNum + '"]');
+            let remaining = 0;
+            matItems.forEach(function(item) {
+                if (item.getAttribute('data-material-finished') !== '1') {
+                    remaining++;
+                }
+            });
+
+            const remSpan = document.getElementById('occ-step-mat-rem-' + stepNum);
+            if (remSpan) remSpan.textContent = String(remaining);
+
+            const banner = document.getElementById('occ-step-mat-lock-banner-' + stepNum);
+            const lockedEls = document.querySelectorAll('.occ-step-assess-locked-' + stepNum);
+            const openEls = document.querySelectorAll('.occ-step-assess-btn-' + stepNum);
+
+            if (remaining === 0) {
+                if (banner) banner.classList.add('hidden');
+                lockedEls.forEach(function(el) { el.classList.add('hidden'); });
+                openEls.forEach(function(el) { el.classList.remove('hidden'); });
+            }
+        };
+
+        window.markOccMaterialFinished = async function(materialId) {
+            if (!materialId) return;
+
+            const item = document.getElementById('occ-mat-item-' + materialId);
+            const stepNum = item ? item.getAttribute('data-step-num') : null;
+
+            try {
+                const res = await fetch('/materials/' + materialId + '/finish', {
+                    method: 'POST',
+                    keepalive: true,
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json',
+                        'X-CSRF-TOKEN': OCC_CSRF_TOKEN
+                    },
+                    body: JSON.stringify({})
+                });
+                if (!res.ok) return;
+            } catch (e) {
+                return;
+            }
+
+            if (item) item.setAttribute('data-material-finished', '1');
+            const badge = document.getElementById('occ-mat-finished-badge-' + materialId);
+            if (badge) badge.classList.remove('hidden');
+            if (stepNum) window.updateOccStepAssessmentUnlockUI(stepNum);
+        };
+
+        window.finishOccMaterialViewer = async function(materialId) {
+            await window.markOccMaterialFinished(materialId);
+            window.closeOccMaterialViewer();
         };
 
         window.closeOccMaterialViewer = function() {

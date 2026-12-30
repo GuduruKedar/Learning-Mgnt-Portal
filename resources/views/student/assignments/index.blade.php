@@ -143,7 +143,7 @@
                                 @foreach($enrolledCourses as $course)
                                     @php $optVal = $course->select_value ?? (string) $course->id; @endphp
                                     <option value="{{ $optVal }}" {{ (string) request('course_id') === (string) $optVal ? 'selected' : '' }}>
-                                        {{ $course->code }} - {{ $course->name }}@if(!empty($course->is_one_credit)) [One Credit Course • 1 Credit]@endif
+                                        {{ $course->code }} - {{ $course->name }}@if(!empty($course->is_one_credit)) [Value Added Course • 1 Credit]@endif
                                     </option>
                                 @endforeach
                             </select>
@@ -191,7 +191,7 @@
                                             </span>
                                             @if($assignment->one_credit_course_id)
                                                 <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-bold bg-purple-50 text-purple-700 border border-purple-200">
-                                                    One Credit Course
+                                                    Value Added Course
                                                     @if(!empty($lockInfo['sequence_number']))
                                                         &bull; #{{ $lockInfo['sequence_number'] }}
                                                     @endif

@@ -263,6 +263,7 @@ class DashboardController extends Controller
             }
             $enrolledOneCreditCourses = $student->enrolledOneCreditCourses()
                 ->where('status', 'active')
+                ->where('is_visible_to_students', true)
                 ->orderBy('code')
                 ->get()
                 ->map(function ($occ) {

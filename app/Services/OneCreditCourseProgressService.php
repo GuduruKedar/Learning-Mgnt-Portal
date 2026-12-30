@@ -6,6 +6,7 @@ use App\Models\Assignment;
 use App\Models\AssignmentSubmission;
 use App\Models\CourseMaterial;
 use App\Models\OneCreditCourse;
+use App\Models\OneCreditMaterialCompletion;
 use App\Models\User;
 use Illuminate\Support\Collection;
 
@@ -47,19 +48,34 @@ class OneCreditCourseProgressService
                 ->get()
                 ->keyBy('assignment_id');
 
+        $materialIds = $allMaterials->pluck('id')->map(fn($id) => (int) $id)->all();
+        $completedMaterialIds = empty($materialIds)
+            ? []
+            : OneCreditMaterialCompletion::where('student_id', $student->id)
+                ->whereIn('course_material_id', $materialIds)
+                ->pluck('course_material_id')
+                ->map(fn($id) => (int) $id)
+                ->all();
+        $completedMaterialLookup = array_flip($completedMaterialIds);
+
         $steps = $course->steps()->with(['divisions'])->get();
 
         // Fallback when no steps have been defined by faculty yet
         if ($steps->isEmpty()) {
+            $totalMatCount = count($materialIds);
+            $finishedMatCount = count($completedMaterialIds);
+            $allMaterialsFinished = ($totalMatCount === 0) || ($finishedMatCount >= $totalMatCount);
+
             $assignmentLockMap = [];
             $firstBlocking = null;
             $total = $accessibleAssignments->count();
 
             foreach ($accessibleAssignments->values() as $idx => $assignment) {
                 $submission = $submissionsByAssignment->get($assignment->id);
-                if ($submission) {
+                if (self::isAssignmentMastered($assignment, $submission)) {
                     $assignmentLockMap[$assignment->id] = [
                         'is_locked' => false,
+                        'blocking_reason' => null,
                         'blocking_assignment' => null,
                         'blocking_step' => null,
                         'sequence_number' => $idx + 1,
@@ -69,9 +85,12 @@ class OneCreditCourseProgressService
                     continue;
                 }
 
+                $lockedByMaterials = !$allMaterialsFinished;
+                $lockedBySequence = $firstBlocking !== null;
                 $assignmentLockMap[$assignment->id] = [
-                    'is_locked' => $firstBlocking !== null,
-                    'blocking_assignment' => $firstBlocking,
+                    'is_locked' => $lockedByMaterials || $lockedBySequence,
+                    'blocking_reason' => $lockedByMaterials ? 'materials_pending' : ($lockedBySequence ? 'sequence_locked' : null),
+                    'blocking_assignment' => $lockedBySequence ? $firstBlocking : null,
                     'blocking_step' => null,
                     'sequence_number' => $idx + 1,
                     'total_in_sequence' => $total,
@@ -88,6 +107,7 @@ class OneCreditCourseProgressService
                 'steps' => collect(),
                 'locked_divisions' => [],
                 'locked_material_ids' => [],
+                'completed_material_ids' => $completedMaterialIds,
                 'assignment_lock_map' => $assignmentLockMap,
                 'submissions_by_assignment' => $submissionsByAssignment,
                 'unassigned_materials' => $allMaterials,
@@ -139,9 +159,14 @@ class OneCreditCourseProgressService
                 ->where('one_credit_step_id', $step->id)
                 ->values();
 
+            $stepTotalMatCount = $stepMaterials->count();
+            $stepFinishedMatCount = $stepMaterials->filter(fn($m) => isset($completedMaterialLookup[(int) $m->id]))->count();
+            $allStepMaterialsFinished = ($stepTotalMatCount === 0) || ($stepFinishedMatCount >= $stepTotalMatCount);
+            $unfinishedMaterialsCount = max(0, $stepTotalMatCount - $stepFinishedMatCount);
+
             $allStepAssignmentsDone = $stepAssignments->isEmpty()
                 ? true
-                : $stepAssignments->every(fn($a) => $submissionsByAssignment->has($a->id));
+                : $stepAssignments->every(fn($a) => self::isAssignmentMastered($a, $submissionsByAssignment->get($a->id)));
 
             $isLocked = ($blockingStep !== null);
             $isCompleted = !$isLocked && $stepAssignments->isNotEmpty() && $allStepAssignmentsDone;
@@ -149,14 +174,20 @@ class OneCreditCourseProgressService
             $firstPendingInStep = null;
             foreach ($stepAssignments as $a) {
                 $sub = $submissionsByAssignment->get($a->id);
-                if (!$sub && $firstPendingInStep === null) {
+                $isMastered = self::isAssignmentMastered($a, $sub);
+                if (!$isMastered && $firstPendingInStep === null) {
                     $firstPendingInStep = $a;
                 }
 
+                $lockedByStep = $isLocked && !$sub;
+                $lockedByMaterials = !$isLocked && !$allStepMaterialsFinished && !$isMastered;
+
                 $assignmentLockMap[$a->id] = [
-                    'is_locked' => $isLocked && !$sub,
-                    'blocking_assignment' => ($isLocked && !$sub) ? $blockingAssignment : null,
-                    'blocking_step' => ($isLocked && !$sub) ? $blockingStep : null,
+                    'is_locked' => $lockedByStep || $lockedByMaterials,
+                    'blocking_reason' => $lockedByStep ? 'step_locked' : ($lockedByMaterials ? 'materials_pending' : null),
+                    'blocking_assignment' => $lockedByStep ? $blockingAssignment : null,
+                    'blocking_step' => $lockedByStep ? $blockingStep : null,
+                    'unfinished_materials_count' => $lockedByMaterials ? $unfinishedMaterialsCount : 0,
                     'sequence_number' => $idx + 1,
                     'total_in_sequence' => $steps->count(),
                     'step_title' => $step->title,
@@ -185,6 +216,8 @@ class OneCreditCourseProgressService
                 'assignments' => $stepAssignments,
                 'is_locked' => $isLocked,
                 'is_completed' => $isCompleted,
+                'all_materials_finished' => $allStepMaterialsFinished,
+                'unfinished_materials_count' => $unfinishedMaterialsCount,
                 'blocking_step' => $blockingStep,
                 'blocking_assignment' => $blockingAssignment,
             ]);
@@ -215,6 +248,7 @@ class OneCreditCourseProgressService
             'steps' => $stepEntries,
             'locked_divisions' => $lockedDivisions,
             'locked_material_ids' => $lockedMaterialIds,
+            'completed_material_ids' => $completedMaterialIds,
             'assignment_lock_map' => $assignmentLockMap,
             'submissions_by_assignment' => $submissionsByAssignment,
             'unassigned_materials' => $unassignedMaterials,
@@ -276,5 +310,22 @@ class OneCreditCourseProgressService
             }
             return !isset($progress['locked_material_ids'][$mat->id]);
         })->values();
+    }
+
+    /**
+     * Check whether a student has achieved a 100% score on the given assignment.
+     */
+    public static function isAssignmentMastered(Assignment $assignment, ?AssignmentSubmission $submission): bool
+    {
+        if (!$submission) {
+            return false;
+        }
+
+        $maxMarks = (float) ($assignment->max_marks ?: $assignment->questions->sum('marks'));
+        if ($maxMarks <= 0) {
+            return true;
+        }
+
+        return (float) $submission->marks_awarded >= $maxMarks;
     }
 }

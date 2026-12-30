@@ -88,7 +88,7 @@
                                             <option value="{{ $optVal }}" {{ ((string) old('course_id', $selectedCourseValue ?? $assignment->course_id) === (string) $optVal) ? 'selected' : '' }}>
                                                 {{ $course->code }} - {{ $course->name }}
                                                 @if(!empty($course->is_one_credit))
-                                                    [One Credit Course • 1 Credit]
+                                                    [Value Added Course • 1 Credit]
                                                 @elseif($course->regulation)
                                                     ({{ $course->regulation->code ?: $course->regulation->name }}{{ !empty($course->regulation->curriculum) ? ' • ' . $course->regulation->curriculum : '' }})
                                                 @endif

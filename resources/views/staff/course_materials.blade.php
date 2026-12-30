@@ -100,10 +100,13 @@
 
                             @if($isOneCreditCourse)
                                 <span class="inline-flex items-center px-3 py-1 rounded-lg text-xs font-bold bg-purple-50 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800/60">
-                                    One Credit Course
+                                    Value Added Course
                                 </span>
                                 <span class="inline-flex items-center px-3 py-1 rounded-lg text-xs font-bold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/60">
                                     {{ $course->credits ?? 1 }} Credit
+                                </span>
+                                <span class="inline-flex items-center px-3 py-1 rounded-lg text-xs font-bold {{ !empty($course->is_visible_to_students) ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/60' : 'bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800/60' }}">
+                                    {{ !empty($course->is_visible_to_students) ? 'Visible to Students' : 'Hidden from Students' }}
                                 </span>
                                 @if(!empty($course->academic_year) || !empty($course->semester))
                                     <span class="inline-flex items-center px-3 py-1 rounded-lg text-xs font-bold bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800/60">
@@ -1004,7 +1007,7 @@
                     <div class="bg-white dark:bg-[#151B23] p-5 rounded-2xl shadow-sm border border-gray-100 dark:border-[#273244] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
                         <div>
                             <h3 class="text-base font-extrabold text-gray-900 dark:text-white">Step-Wise Learning Structure</h3>
-                            <p class="text-xs text-gray-500 dark:text-slate-400 mt-0.5">Group 2–3 divisions/modules and an assessment into each step. Students unlock Step N+1 only after completing Step N's assessment(s).</p>
+                            <p class="text-xs text-gray-500 dark:text-slate-400 mt-0.5">Group materials/modules and assessments into each step. Students unlock Step N+1 only after finishing Step N's materials and scoring 100% on its assessment(s).</p>
                         </div>
                         <button type="button" onclick="openStepStructureModal()" class="inline-flex items-center px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl shadow-xs text-xs font-bold transition-all cursor-pointer shrink-0">
                             <svg class="w-4 h-4 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
@@ -1232,7 +1235,7 @@
                                 <div class="bg-gray-50/70 dark:bg-[#1C2128] p-3.5 rounded-xl border border-gray-100 dark:border-[#273244]">
                                     <p class="text-[10px] font-bold uppercase tracking-wider text-gray-400 dark:text-slate-400">Course Category</p>
                                     <p class="font-bold text-gray-900 dark:text-white text-sm mt-1">
-                                        One Credit Course <span class="text-xs text-purple-600 dark:text-purple-400 font-semibold">({{ $course->credits ?? 1 }} Credit)</span>
+                                        Value Added Course <span class="text-xs text-purple-600 dark:text-purple-400 font-semibold">({{ $course->credits ?? 1 }} Credit)</span>
                                     </p>
                                 </div>
                             @else
@@ -1258,6 +1261,39 @@
 
                     <!-- Enrolled Students List Card (Full Width) -->
                     <div class="bg-white dark:bg-[#151B23] rounded-2xl shadow-sm border border-gray-100 dark:border-[#273244] overflow-hidden">
+                        @if(!empty($isOneCreditCourse))
+                        <div class="px-5 py-4 border-b border-gray-100 dark:border-[#273244] {{ !empty($course->is_visible_to_students) ? 'bg-emerald-50/70 dark:bg-emerald-950/20' : 'bg-amber-50/80 dark:bg-amber-950/20' }} flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                            <div class="flex items-start sm:items-center gap-3 min-w-0">
+                                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-extrabold shrink-0 {{ !empty($course->is_visible_to_students) ? 'bg-emerald-100 text-emerald-800 border border-emerald-200' : 'bg-amber-100 text-amber-800 border border-amber-200' }}">
+                                    <span class="w-2 h-2 rounded-full {{ !empty($course->is_visible_to_students) ? 'bg-emerald-600' : 'bg-amber-600' }}"></span>
+                                    {{ !empty($course->is_visible_to_students) ? 'Visible to Students' : 'Hidden from Students' }}
+                                </span>
+                                <p class="text-xs font-medium {{ !empty($course->is_visible_to_students) ? 'text-emerald-900 dark:text-emerald-200' : 'text-amber-900 dark:text-amber-200' }}">
+                                    {{ !empty($course->is_visible_to_students)
+                                        ? 'This course is published and visible to all enrolled students.'
+                                        : 'Enrolled students cannot see this course yet. After fixing the content in the steps, click Show to Students.' }}
+                                </p>
+                            </div>
+                            <form id="occToggleVisibilityForm" method="POST" action="{{ route('staff.one_credit_courses.toggle_visibility', $course->id) }}" class="shrink-0">
+                                @csrf
+                                @if(!empty($course->is_visible_to_students))
+                                    <button type="button"
+                                            onclick="openOccVisibilityConfirmModal()"
+                                            class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-white hover:bg-amber-50 text-amber-800 border border-amber-300 shadow-2xs transition-colors cursor-pointer">
+                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21"></path></svg>
+                                        <span>Hide from Students</span>
+                                    </button>
+                                @else
+                                    <button type="button"
+                                            onclick="openOccVisibilityConfirmModal()"
+                                            class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-extrabold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm shadow-emerald-600/20 transition-all cursor-pointer">
+                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"></path></svg>
+                                        <span>Show to Students</span>
+                                    </button>
+                                @endif
+                            </form>
+                        </div>
+                        @endif
                         <!-- Table Card Header -->
                         <div class="p-5 border-b border-gray-100 dark:border-[#273244] bg-gray-50/70 dark:bg-[#1C2128] flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
                             <div class="flex items-center gap-3">
@@ -1605,20 +1641,7 @@
                                 </select>
                             </div>
                             @endif
-                            <div>
-                                <label class="block text-xs font-bold uppercase tracking-wider text-gray-700 dark:text-slate-300 mb-1.5">Document Format <span class="text-red-500">*</span></label>
-                                <select name="platform" id="file-type-select" class="w-full px-3 py-2.5 text-xs sm:text-sm border border-gray-300 dark:border-[#273244] bg-white dark:bg-[#1C2128] text-gray-900 dark:text-white rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 @error('platform') border-red-500 @enderror transition-all font-medium" required>
-                                    <option value="">Select Document Format</option>
-                                    <option value="pdf" {{ old('type') === 'file' && old('platform') == 'pdf' ? 'selected' : '' }}>📕 PDF Document (.pdf)</option>
-                                    <option value="word" {{ old('type') === 'file' && old('platform') == 'word' ? 'selected' : '' }}>📘 Word Document (.doc, .docx)</option>
-                                    <option value="excel" {{ old('type') === 'file' && old('platform') == 'excel' ? 'selected' : '' }}>📊 Excel Spreadsheet (.xls, .xlsx, .csv)</option>
-                                    <option value="ppt" {{ old('type') === 'file' && old('platform') == 'ppt' ? 'selected' : '' }}>📙 PowerPoint Presentation (.ppt, .pptx)</option>
-                                    <option value="txt" {{ old('type') === 'file' && old('platform') == 'txt' ? 'selected' : '' }}>📄 Text Document (.txt)</option>
-                                </select>
-                                @if(old('type') === 'file')
-                                    @error('platform') <p class="text-red-500 text-xs mt-1">{{ $message }}</p> @enderror
-                                @endif
-                            </div>
+                            <input type="hidden" name="platform" id="file-type-select" value="{{ old('type') === 'file' ? old('platform', '') : '' }}">
                             <div>
                                 <div class="flex items-center justify-between mb-1.5">
                                     <label class="block text-xs font-bold uppercase tracking-wider text-gray-700 dark:text-slate-300">Choose File <span class="text-red-500">*</span></label>
@@ -3132,7 +3155,86 @@
                 document.body.classList.remove('overflow-hidden');
             }
         };
+
+        window.openOccVisibilityConfirmModal = function() {
+            const modal = document.getElementById('occVisibilityConfirmModal');
+            if (modal) {
+                modal.classList.remove('hidden');
+                document.body.classList.add('overflow-hidden');
+            }
+        };
+
+        window.closeOccVisibilityConfirmModal = function() {
+            const modal = document.getElementById('occVisibilityConfirmModal');
+            if (modal) {
+                modal.classList.add('hidden');
+                document.body.classList.remove('overflow-hidden');
+            }
+        };
+
+        window.submitOccVisibilityForm = function() {
+            const btn = document.getElementById('occVisibilityConfirmSubmitBtn');
+            if (btn) btn.disabled = true;
+            document.getElementById('occToggleVisibilityForm')?.submit();
+        };
+
+        document.addEventListener('keydown', function(e) {
+            if (e.key === 'Escape') {
+                const visModal = document.getElementById('occVisibilityConfirmModal');
+                if (visModal && !visModal.classList.contains('hidden')) {
+                    window.closeOccVisibilityConfirmModal();
+                }
+            }
+        });
     </script>
+
+    <!-- Student Visibility Confirmation Popup Modal -->
+    <div id="occVisibilityConfirmModal"
+         onclick="if(event.target === this) closeOccVisibilityConfirmModal()"
+         class="fixed inset-0 z-[150] hidden overflow-y-auto bg-slate-900/65 backdrop-blur-xs p-4 sm:p-6 flex items-center justify-center">
+        <div onclick="event.stopPropagation()"
+             class="relative w-full max-w-md my-auto bg-white dark:bg-[#151B23] rounded-3xl shadow-2xl border border-slate-100 dark:border-[#273244] p-6 sm:p-7 text-center">
+            @if(!empty($course->is_visible_to_students))
+                <div class="w-14 h-14 rounded-2xl bg-amber-50 text-amber-600 border border-amber-200 flex items-center justify-center mx-auto mb-4">
+                    <svg class="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21"></path></svg>
+                </div>
+                <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-extrabold bg-amber-100 text-amber-800 border border-amber-200">
+                    Hide Course from Students
+                </span>
+                <h3 class="text-lg font-extrabold text-slate-900 dark:text-white mt-3">Hide Course from Students?</h3>
+                <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-300 mt-2 leading-relaxed">
+                    Are you sure you want to hide <strong>{{ $course->code }} &mdash; {{ $course->name }}</strong> from enrolled students? They will not be able to see or access this course until you show it again.
+                </p>
+                <div class="mt-6 flex items-center justify-center gap-3">
+                    <button type="button" onclick="closeOccVisibilityConfirmModal()" class="px-5 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold cursor-pointer">
+                        Cancel
+                    </button>
+                    <button type="button" id="occVisibilityConfirmSubmitBtn" onclick="submitOccVisibilityForm()" class="px-5 py-2.5 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-xs font-extrabold shadow-md shadow-amber-600/20 cursor-pointer disabled:opacity-60">
+                        Yes, Hide from Students
+                    </button>
+                </div>
+            @else
+                <div class="w-14 h-14 rounded-2xl bg-emerald-50 text-emerald-600 border border-emerald-200 flex items-center justify-center mx-auto mb-4">
+                    <svg class="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"></path></svg>
+                </div>
+                <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-extrabold bg-emerald-100 text-emerald-800 border border-emerald-200">
+                    Publish Course to Students
+                </span>
+                <h3 class="text-lg font-extrabold text-slate-900 dark:text-white mt-3">Show Course to Students?</h3>
+                <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-300 mt-2 leading-relaxed">
+                    Are you sure you want to make <strong>{{ $course->code }} &mdash; {{ $course->name }}</strong> visible to all <strong>{{ $enrolledStudentsCount }}</strong> enrolled {{ Str::plural('student', $enrolledStudentsCount) }}? Students will immediately see the course and its steps.
+                </p>
+                <div class="mt-6 flex items-center justify-center gap-3">
+                    <button type="button" onclick="closeOccVisibilityConfirmModal()" class="px-5 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold cursor-pointer">
+                        Cancel
+                    </button>
+                    <button type="button" id="occVisibilityConfirmSubmitBtn" onclick="submitOccVisibilityForm()" class="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-extrabold shadow-md shadow-emerald-600/20 cursor-pointer disabled:opacity-60">
+                        Yes, Show to Students
+                    </button>
+                </div>
+            @endif
+        </div>
+    </div>
     @endif
 </body>
 </html>

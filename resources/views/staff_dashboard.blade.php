@@ -243,14 +243,14 @@
 
                             <div class="p-5 flex-1 flex flex-col justify-between">
                                 <div>
-                                    <!-- Badges Header (Code + One Credit Course Label on Left | 1 Credit on Right) -->
+                                    <!-- Badges Header (Code + Value Added Course Label on Left | 1 Credit on Right) -->
                                     <div class="flex items-center justify-between gap-2 mb-3">
                                         <div class="flex items-center gap-1.5 flex-wrap min-w-0">
                                             <a href="{{ route('staff.one_credit_courses.materials', $occ->id) }}" class="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-semibold font-mono tracking-wide bg-indigo-50/80 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-300 border border-indigo-200/70 dark:border-indigo-800/60 hover:bg-indigo-100 transition-colors">
                                                 {{ $occ->code }}
                                             </a>
                                             <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-bold bg-purple-50 dark:bg-purple-900/40 text-purple-700 dark:text-purple-300 border border-purple-200/80 dark:border-purple-800">
-                                                One Credit Course
+                                                Value Added Course
                                             </span>
                                         </div>
 
@@ -276,7 +276,11 @@
                                             </span>
                                             <span class="text-slate-300 dark:text-slate-700">&bull;</span>
                                         @endif
-                                        <span>One Credit Course</span>
+                                        <span>Value Added Course</span>
+                                        <span class="text-slate-300 dark:text-slate-700">&bull;</span>
+                                        <span class="font-semibold {{ $occ->is_visible_to_students ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400' }}">
+                                            {{ $occ->is_visible_to_students ? 'Visible to Students' : 'Hidden from Students' }}
+                                        </span>
                                     </div>
 
                                     <!-- Clean Minimalist Key Metrics Grid -->
@@ -366,7 +370,7 @@
         </div>
     </div>
 
-    <!-- One Credit Course Enrolled Students Modal (Faculty View) -->
+    <!-- Value Added Course Enrolled Students Modal (Faculty View) -->
     <div id="occFacultyStudentsModal"
          onclick="if(event.target === this) closeOccFacultyStudentsModal()"
          class="fixed inset-0 z-[120] hidden overflow-y-auto bg-slate-900/60 backdrop-blur-xs p-4 sm:p-6 flex items-center justify-center">
@@ -376,7 +380,7 @@
                 <div class="min-w-0">
                     <div class="flex items-center gap-2 flex-wrap">
                         <span id="occFacModalCode" class="px-2 py-0.5 rounded text-[11px] font-mono font-bold bg-white/20 text-white border border-white/30"></span>
-                        <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-white text-indigo-700">One Credit Course &bull; 1 Credit</span>
+                        <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-white text-indigo-700">Value Added Course &bull; 1 Credit</span>
                     </div>
                     <h3 id="occFacModalTitle" class="text-base sm:text-lg font-extrabold mt-1 truncate">Course Students</h3>
                 </div>

@@ -405,6 +405,14 @@ class StudentAssignmentController extends Controller
             ->with(['answers.question'])
             ->firstOrFail();
 
+        if (!empty($assignment->one_credit_course_id)
+            && !OneCreditCourseProgressService::isAssignmentMastered($assignment, $submission)) {
+            return redirect()->route('student.assignments.show', $assignment->id)
+                ->with('error', 'You can view and download your assessment PDF only after achieving 100%.');
+        }
+
+        $user->loadMissing('profile.department');
+
         $userAnswersByQuestionId = $submission->answers->keyBy('question_id');
         $correctCount = 0;
         $incorrectCount = 0;
@@ -412,8 +420,15 @@ class StudentAssignmentController extends Controller
 
         foreach ($assignment->questions as $question) {
             $ans = $userAnswersByQuestionId->get($question->id);
-            if ($ans && $ans->selected_option) {
-                if ($ans->is_correct) {
+            $isAttempted = false;
+            if ($ans) {
+                $isAttempted = $question->isCoding()
+                    ? !empty(trim((string) $ans->code))
+                    : !empty($ans->selected_option);
+            }
+
+            if ($isAttempted) {
+                if ($ans->is_correct || $ans->marks_awarded > 0) {
                     $correctCount++;
                 } else {
                     $incorrectCount++;

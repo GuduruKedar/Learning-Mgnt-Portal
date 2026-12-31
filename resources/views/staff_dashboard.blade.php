@@ -278,10 +278,28 @@
                                         @endif
                                         <span>Value Added Course</span>
                                         <span class="text-slate-300 dark:text-slate-700">&bull;</span>
-                                        <span class="font-semibold {{ $occ->is_visible_to_students ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400' }}">
-                                            {{ $occ->is_visible_to_students ? 'Visible to Students' : 'Hidden from Students' }}
-                                        </span>
+                                        @php
+                                            $occReqStatus = $occ->visibility_request_status ?? 'none';
+                                        @endphp
+                                        @if($occ->is_visible_to_students && $occReqStatus === 'pending')
+                                            <span class="font-semibold text-amber-600 dark:text-amber-400">Visible &bull; Hide Pending Approval</span>
+                                        @elseif($occ->is_visible_to_students && $occReqStatus === 'rejected')
+                                            <span class="font-semibold text-emerald-600 dark:text-emerald-400">Visible &bull; Hide Declined</span>
+                                        @elseif($occ->is_visible_to_students)
+                                            <span class="font-semibold text-emerald-600 dark:text-emerald-400">Visible to Students</span>
+                                        @elseif($occReqStatus === 'pending')
+                                            <span class="font-semibold text-indigo-600 dark:text-indigo-400">Pending Super Admin Approval</span>
+                                        @elseif($occReqStatus === 'rejected')
+                                            <span class="font-semibold text-rose-600 dark:text-rose-400">Declined by Super Admin</span>
+                                        @else
+                                            <span class="font-semibold text-amber-600 dark:text-amber-400">Hidden from Students</span>
+                                        @endif
                                     </div>
+                                    @if($occReqStatus === 'rejected' && !empty($occ->visibility_review_note) && (int) $occ->visibility_requested_by === (int) Auth::id())
+                                        <p class="text-[11px] font-medium text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/40 border border-rose-200/80 dark:border-rose-800/60 rounded-lg px-2.5 py-1.5 mb-3">
+                                            <strong>Super Admin Note:</strong> {{ $occ->visibility_review_note }}
+                                        </p>
+                                    @endif
 
                                     <!-- Clean Minimalist Key Metrics Grid -->
                                     <div class="grid grid-cols-3 divide-x divide-slate-100 dark:divide-slate-800 bg-slate-50/70 dark:bg-slate-800/40 rounded-lg p-2 border border-slate-100 dark:border-slate-800 text-center mb-4">

@@ -18,7 +18,7 @@ class SecurityHeadersMiddleware
     {
         $response = $next($request);
 
-        $frameOption = $request->is('materials/*/view', 'materials/*/raw') ? 'SAMEORIGIN' : 'DENY';
+        $frameOption = $request->is('materials/*/view', 'materials/*/raw', 'student/assignments/*/download') ? 'SAMEORIGIN' : 'DENY';
 
         if (method_exists($response, 'header')) {
             $response->header('X-Frame-Options', $frameOption);

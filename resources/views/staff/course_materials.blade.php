@@ -57,7 +57,12 @@
                 <!-- Breadcrumbs & Quick Navigation -->
                 <div class="flex items-center justify-between gap-4 flex-wrap">
                     <nav class="flex items-center gap-2 text-xs font-semibold text-gray-500">
-                        @if(Auth::user()->role === 'admin' || Auth::user()->role === 'sa')
+                        @if(Auth::user()->role === 'sa' && $isOneCreditCourse)
+                            <a href="{{ route('interaction.one_credit_courses.index') }}" class="inline-flex items-center gap-1.5 text-indigo-600 hover:text-indigo-800 bg-white px-3 py-1.5 rounded-lg border border-gray-200 shadow-2xs hover:shadow transition-all">
+                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"></path></svg>
+                                <span>Back to Value Added Courses</span>
+                            </a>
+                        @elseif(Auth::user()->role === 'admin' || Auth::user()->role === 'sa')
                             <a href="{{ route('academic.courses') }}" class="inline-flex items-center gap-1.5 text-indigo-600 hover:text-indigo-800 bg-white px-3 py-1.5 rounded-lg border border-gray-200 shadow-2xs hover:shadow transition-all">
                                 <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"></path></svg>
                                 <span>Back to Course List</span>
@@ -75,7 +80,12 @@
                     </nav>
 
                     <div class="flex items-center gap-2">
-                        @if(Auth::user()->role === 'admin' || Auth::user()->role === 'sa')
+                        @if(Auth::user()->role === 'sa' && $isOneCreditCourse)
+                            <span class="text-xs font-bold px-2.5 py-1 rounded-md bg-purple-50 text-purple-700 border border-purple-200 flex items-center gap-1.5">
+                                <span class="w-1.5 h-1.5 rounded-full bg-purple-500"></span>
+                                Super Admin Value Added Course Hub
+                            </span>
+                        @elseif(Auth::user()->role === 'admin' || Auth::user()->role === 'sa')
                             <span class="text-xs font-bold px-2.5 py-1 rounded-md bg-indigo-50 text-indigo-700 border border-indigo-200 flex items-center gap-1.5">
                                 <span class="w-1.5 h-1.5 rounded-full bg-indigo-500"></span>
                                 Coordinator Course Hub (All Faculty Materials)
@@ -105,9 +115,27 @@
                                 <span class="inline-flex items-center px-3 py-1 rounded-lg text-xs font-bold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/60">
                                     {{ $course->credits ?? 1 }} Credit
                                 </span>
-                                <span class="inline-flex items-center px-3 py-1 rounded-lg text-xs font-bold {{ !empty($course->is_visible_to_students) ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/60' : 'bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800/60' }}">
-                                    {{ !empty($course->is_visible_to_students) ? 'Visible to Students' : 'Hidden from Students' }}
-                                </span>
+                                @if(!empty($course->is_visible_to_students) && ($course->visibility_request_status ?? 'none') === 'pending')
+                                    <span class="inline-flex items-center px-3 py-1 rounded-lg text-xs font-bold bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800/60">
+                                        Visible to Students &bull; Hide Pending Approval
+                                    </span>
+                                @elseif(!empty($course->is_visible_to_students))
+                                    <span class="inline-flex items-center px-3 py-1 rounded-lg text-xs font-bold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/60">
+                                        Visible to Students
+                                    </span>
+                                @elseif(($course->visibility_request_status ?? 'none') === 'pending')
+                                    <span class="inline-flex items-center px-3 py-1 rounded-lg text-xs font-bold bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800/60">
+                                        Pending Super Admin Approval
+                                    </span>
+                                @elseif(($course->visibility_request_status ?? 'none') === 'rejected')
+                                    <span class="inline-flex items-center px-3 py-1 rounded-lg text-xs font-bold bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800/60">
+                                        Hidden (Request Declined)
+                                    </span>
+                                @else
+                                    <span class="inline-flex items-center px-3 py-1 rounded-lg text-xs font-bold bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800/60">
+                                        Hidden from Students
+                                    </span>
+                                @endif
                                 @if(!empty($course->academic_year) || !empty($course->semester))
                                     <span class="inline-flex items-center px-3 py-1 rounded-lg text-xs font-bold bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800/60">
                                         <svg class="w-3.5 h-3.5 mr-1.5 text-amber-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>
@@ -1262,36 +1290,137 @@
                     <!-- Enrolled Students List Card (Full Width) -->
                     <div class="bg-white dark:bg-[#151B23] rounded-2xl shadow-sm border border-gray-100 dark:border-[#273244] overflow-hidden">
                         @if(!empty($isOneCreditCourse))
-                        <div class="px-5 py-4 border-b border-gray-100 dark:border-[#273244] {{ !empty($course->is_visible_to_students) ? 'bg-emerald-50/70 dark:bg-emerald-950/20' : 'bg-amber-50/80 dark:bg-amber-950/20' }} flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        @php
+                            $visReqStatus = $course->visibility_request_status ?? 'none';
+                            $visReqAction = $course->visibility_request_action ?? ($course->is_visible_to_students ? 'hide' : 'show');
+                            $isPendingVis = $visReqStatus === 'pending';
+                            $isPendingHideVis = $isPendingVis && $visReqAction === 'hide';
+                            $isPendingShowVis = $isPendingVis && $visReqAction !== 'hide';
+                            $isRejectedVis = $visReqStatus === 'rejected';
+                            $isSaViewer = Auth::user()->role === 'sa';
+                            $visBannerBg = $isPendingVis
+                                ? ($isPendingHideVis ? 'bg-amber-50/90 dark:bg-amber-950/25' : 'bg-indigo-50/80 dark:bg-indigo-950/20')
+                                : ($isRejectedVis
+                                    ? 'bg-rose-50/80 dark:bg-rose-950/20'
+                                    : (!empty($course->is_visible_to_students) ? 'bg-emerald-50/70 dark:bg-emerald-950/20' : 'bg-amber-50/80 dark:bg-amber-950/20'));
+                        @endphp
+                        <div class="px-5 py-4 border-b border-gray-100 dark:border-[#273244] {{ $visBannerBg }} flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                             <div class="flex items-start sm:items-center gap-3 min-w-0">
-                                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-extrabold shrink-0 {{ !empty($course->is_visible_to_students) ? 'bg-emerald-100 text-emerald-800 border border-emerald-200' : 'bg-amber-100 text-amber-800 border border-amber-200' }}">
-                                    <span class="w-2 h-2 rounded-full {{ !empty($course->is_visible_to_students) ? 'bg-emerald-600' : 'bg-amber-600' }}"></span>
-                                    {{ !empty($course->is_visible_to_students) ? 'Visible to Students' : 'Hidden from Students' }}
-                                </span>
-                                <p class="text-xs font-medium {{ !empty($course->is_visible_to_students) ? 'text-emerald-900 dark:text-emerald-200' : 'text-amber-900 dark:text-amber-200' }}">
-                                    {{ !empty($course->is_visible_to_students)
-                                        ? 'This course is published and visible to all enrolled students.'
-                                        : 'Enrolled students cannot see this course yet. After fixing the content in the steps, click Show to Students.' }}
-                                </p>
-                            </div>
-                            <form id="occToggleVisibilityForm" method="POST" action="{{ route('staff.one_credit_courses.toggle_visibility', $course->id) }}" class="shrink-0">
-                                @csrf
-                                @if(!empty($course->is_visible_to_students))
-                                    <button type="button"
-                                            onclick="openOccVisibilityConfirmModal()"
-                                            class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-white hover:bg-amber-50 text-amber-800 border border-amber-300 shadow-2xs transition-colors cursor-pointer">
-                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21"></path></svg>
-                                        <span>Hide from Students</span>
-                                    </button>
+                                @if($isPendingHideVis)
+                                    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-extrabold shrink-0 bg-amber-100 text-amber-900 border border-amber-300">
+                                        <span class="w-2 h-2 rounded-full bg-amber-600 animate-pulse"></span>
+                                        Hide Pending Approval
+                                    </span>
+                                    <div class="text-xs font-medium text-amber-950 dark:text-amber-200">
+                                        @if($isSaViewer)
+                                            Faculty requested to hide this course from enrolled students. Review and accept to hide it.
+                                        @else
+                                            This course is still visible to students. Hide request sent to Super Admin{{ $course->visibility_requested_at ? ' (' . $course->visibility_requested_at->diffForHumans() . ')' : '' }}.
+                                        @endif
+                                    </div>
+                                @elseif($isPendingShowVis)
+                                    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-extrabold shrink-0 bg-indigo-100 text-indigo-800 border border-indigo-200">
+                                        <span class="w-2 h-2 rounded-full bg-indigo-600 animate-pulse"></span>
+                                        Pending Super Admin Approval
+                                    </span>
+                                    <div class="text-xs font-medium text-indigo-900 dark:text-indigo-200">
+                                        @if($isSaViewer)
+                                            Faculty requested to show this course to enrolled students. Review the course steps and accept to publish.
+                                        @else
+                                            Show request sent to Super Admin{{ $course->visibility_requested_at ? ' (' . $course->visibility_requested_at->diffForHumans() . ')' : '' }}. Students will see this course once Super Admin accepts.
+                                        @endif
+                                    </div>
+                                @elseif(!empty($course->is_visible_to_students) && $isRejectedVis)
+                                    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-extrabold shrink-0 bg-rose-100 text-rose-800 border border-rose-200">
+                                        <span class="w-2 h-2 rounded-full bg-rose-600"></span>
+                                        Visible &bull; Hide Request Declined
+                                    </span>
+                                    <div class="text-xs font-medium text-rose-900 dark:text-rose-200">
+                                        {{ $course->visibility_review_note ?: 'Super Admin declined the request to hide this course. It remains visible to enrolled students.' }}
+                                    </div>
+                                @elseif(!empty($course->is_visible_to_students))
+                                    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-extrabold shrink-0 bg-emerald-100 text-emerald-800 border border-emerald-200">
+                                        <span class="w-2 h-2 rounded-full bg-emerald-600"></span>
+                                        Visible to Students
+                                    </span>
+                                    <div class="text-xs font-medium text-emerald-900 dark:text-emerald-200">
+                                        <span>This course is approved and visible to all enrolled students.</span>
+                                        @if(!empty($course->visibility_review_note))
+                                            <span class="block mt-0.5 font-semibold">Super Admin Note: {{ $course->visibility_review_note }}</span>
+                                        @endif
+                                    </div>
+                                @elseif($isRejectedVis)
+                                    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-extrabold shrink-0 bg-rose-100 text-rose-800 border border-rose-200">
+                                        <span class="w-2 h-2 rounded-full bg-rose-600"></span>
+                                        Declined by Super Admin
+                                    </span>
+                                    <div class="text-xs font-medium text-rose-900 dark:text-rose-200">
+                                        {{ $course->visibility_review_note ?: 'Super Admin declined the previous request. Review your step content and click Show to Students to re-request.' }}
+                                    </div>
                                 @else
-                                    <button type="button"
-                                            onclick="openOccVisibilityConfirmModal()"
-                                            class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-extrabold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm shadow-emerald-600/20 transition-all cursor-pointer">
-                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"></path></svg>
-                                        <span>Show to Students</span>
-                                    </button>
+                                    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-extrabold shrink-0 bg-amber-100 text-amber-800 border border-amber-200">
+                                        <span class="w-2 h-2 rounded-full bg-amber-600"></span>
+                                        Hidden from Students
+                                    </span>
+                                    <p class="text-xs font-medium text-amber-900 dark:text-amber-200">
+                                        @if($isSaViewer)
+                                            Enrolled students cannot see this course yet. Review the steps or click Show to Students to publish.
+                                        @else
+                                            Enrolled students cannot see this course yet. After fixing the content in the steps, click Show to Students to send a publish request to Super Admin.
+                                        @endif
+                                    </p>
                                 @endif
-                            </form>
+                            </div>
+
+                            <div class="flex items-center gap-2 shrink-0 flex-wrap">
+                                @if($isSaViewer && $isPendingVis)
+                                    <form id="occSaApproveInlineForm" method="POST" action="{{ route('interaction.one_credit_courses.visibility_approve', $course->id) }}" class="inline">
+                                        @csrf
+                                        <input type="hidden" name="note" id="occSaApproveInlineNote" value="">
+                                        <button type="button"
+                                                onclick="openOccSaInlineDecisionModal('approve')"
+                                                class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-extrabold {{ $isPendingHideVis ? 'bg-amber-600 hover:bg-amber-700 shadow-amber-600/20' : 'bg-emerald-600 hover:bg-emerald-700 shadow-emerald-600/20' }} text-white shadow-sm transition-all cursor-pointer">
+                                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"></path></svg>
+                                            <span>{{ $isPendingHideVis ? 'Accept & Hide from Students' : 'Accept & Show to Students' }}</span>
+                                        </button>
+                                    </form>
+                                    <form id="occSaRejectInlineForm" method="POST" action="{{ route('interaction.one_credit_courses.visibility_reject', $course->id) }}" class="inline">
+                                        @csrf
+                                        <input type="hidden" name="note" id="occSaRejectInlineNote" value="">
+                                        <button type="button"
+                                                onclick="openOccSaInlineDecisionModal('reject')"
+                                                class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-rose-50 hover:bg-rose-600 text-rose-700 hover:text-white border border-rose-200 transition-colors cursor-pointer">
+                                            <span>Decline</span>
+                                        </button>
+                                    </form>
+                                @else
+                                    <form id="occToggleVisibilityForm" method="POST" action="{{ route('staff.one_credit_courses.toggle_visibility', $course->id) }}" class="shrink-0">
+                                        @csrf
+                                        @if($isPendingVis)
+                                            <input type="hidden" name="action" value="cancel">
+                                            <button type="button"
+                                                    onclick="openOccVisibilityConfirmModal()"
+                                                    class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-white hover:bg-rose-50 text-slate-700 hover:text-rose-700 border border-slate-300 transition-colors cursor-pointer">
+                                                <span>{{ $isPendingHideVis ? 'Cancel Hide Request' : 'Cancel Show Request' }}</span>
+                                            </button>
+                                        @elseif(!empty($course->is_visible_to_students))
+                                            <button type="button"
+                                                    onclick="openOccVisibilityConfirmModal()"
+                                                    class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-white hover:bg-amber-50 text-amber-800 border border-amber-300 shadow-2xs transition-colors cursor-pointer">
+                                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21"></path></svg>
+                                                <span>Hide from Students</span>
+                                            </button>
+                                        @else
+                                            <button type="button"
+                                                    onclick="openOccVisibilityConfirmModal()"
+                                                    class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-extrabold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm shadow-emerald-600/20 transition-all cursor-pointer">
+                                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"></path></svg>
+                                                <span>Show to Students</span>
+                                            </button>
+                                        @endif
+                                    </form>
+                                @endif
+                            </div>
                         </div>
                         @endif
                         <!-- Table Card Header -->
@@ -3178,8 +3307,76 @@
             document.getElementById('occToggleVisibilityForm')?.submit();
         };
 
+        let activeSaInlineDecision = null;
+        window.openOccSaInlineDecisionModal = function(decision) {
+            activeSaInlineDecision = decision;
+            const modal = document.getElementById('occSaInlineDecisionModal');
+            const badge = document.getElementById('occSaInlineBadge');
+            const title = document.getElementById('occSaInlineTitle');
+            const body = document.getElementById('occSaInlineBody');
+            const submitBtn = document.getElementById('occSaInlineSubmitBtn');
+            const noteInput = document.getElementById('occSaInlineNoteInput');
+            if (!modal) return;
+            if (noteInput) noteInput.value = '';
+            const isHide = @json(($course->visibility_request_action ?? ($course->is_visible_to_students ? 'hide' : 'show')) === 'hide');
+
+            if (decision === 'approve') {
+                badge.className = isHide
+                    ? 'inline-flex items-center px-3 py-1 rounded-full text-xs font-extrabold bg-amber-100 text-amber-800 border border-amber-200'
+                    : 'inline-flex items-center px-3 py-1 rounded-full text-xs font-extrabold bg-emerald-100 text-emerald-800 border border-emerald-200';
+                badge.innerText = isHide ? 'Accept Hide Request' : 'Accept Show Request';
+                title.innerText = isHide ? 'Accept & Hide Course from Students?' : 'Accept & Show Course to Students?';
+                body.innerText = isHide
+                    ? 'Students will no longer see this course once hidden. The requesting faculty member will be notified.'
+                    : 'Enrolled students will immediately see this course and its steps. The requesting faculty member will be notified.';
+                submitBtn.className = isHide
+                    ? 'px-5 py-2.5 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-xs font-extrabold shadow-md cursor-pointer disabled:opacity-60'
+                    : 'px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-extrabold shadow-md cursor-pointer disabled:opacity-60';
+                submitBtn.innerText = isHide ? 'Yes, Accept & Hide' : 'Yes, Accept & Show';
+            } else {
+                badge.className = 'inline-flex items-center px-3 py-1 rounded-full text-xs font-extrabold bg-rose-100 text-rose-800 border border-rose-200';
+                badge.innerText = isHide ? 'Decline Hide Request' : 'Decline Show Request';
+                title.innerText = isHide ? 'Decline Hide Request?' : 'Decline Show Request?';
+                body.innerText = 'The course will keep its current visibility and the requesting faculty member will be notified.';
+                submitBtn.className = 'px-5 py-2.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-extrabold shadow-md cursor-pointer disabled:opacity-60';
+                submitBtn.innerText = 'Yes, Decline Request';
+            }
+            submitBtn.disabled = false;
+            modal.classList.remove('hidden');
+            document.body.classList.add('overflow-hidden');
+        };
+
+        window.closeOccSaInlineDecisionModal = function() {
+            const modal = document.getElementById('occSaInlineDecisionModal');
+            if (modal) {
+                modal.classList.add('hidden');
+                document.body.classList.remove('overflow-hidden');
+            }
+            activeSaInlineDecision = null;
+        };
+
+        window.submitOccSaInlineDecision = function() {
+            const btn = document.getElementById('occSaInlineSubmitBtn');
+            const note = document.getElementById('occSaInlineNoteInput')?.value.trim() || '';
+            if (btn) btn.disabled = true;
+            if (activeSaInlineDecision === 'approve') {
+                const n = document.getElementById('occSaApproveInlineNote');
+                if (n) n.value = note;
+                document.getElementById('occSaApproveInlineForm')?.submit();
+            } else if (activeSaInlineDecision === 'reject') {
+                const n = document.getElementById('occSaRejectInlineNote');
+                if (n) n.value = note;
+                document.getElementById('occSaRejectInlineForm')?.submit();
+            }
+        };
+
         document.addEventListener('keydown', function(e) {
             if (e.key === 'Escape') {
+                const saInlineModal = document.getElementById('occSaInlineDecisionModal');
+                if (saInlineModal && !saInlineModal.classList.contains('hidden')) {
+                    window.closeOccSaInlineDecisionModal();
+                    return;
+                }
                 const visModal = document.getElementById('occVisibilityConfirmModal');
                 if (visModal && !visModal.classList.contains('hidden')) {
                     window.closeOccVisibilityConfirmModal();
@@ -3194,7 +3391,51 @@
          class="fixed inset-0 z-[150] hidden overflow-y-auto bg-slate-900/65 backdrop-blur-xs p-4 sm:p-6 flex items-center justify-center">
         <div onclick="event.stopPropagation()"
              class="relative w-full max-w-md my-auto bg-white dark:bg-[#151B23] rounded-3xl shadow-2xl border border-slate-100 dark:border-[#273244] p-6 sm:p-7 text-center">
-            @if(!empty($course->is_visible_to_students))
+            @php
+                $modalIsSa = Auth::user()->role === 'sa';
+                $modalReqStatus = $course->visibility_request_status ?? 'none';
+                $modalIsPending = $modalReqStatus === 'pending';
+                $modalIsHidePending = $modalIsPending && (($course->visibility_request_action ?? ($course->is_visible_to_students ? 'hide' : 'show')) === 'hide');
+            @endphp
+            @if($modalIsPending && !$modalIsSa)
+                <div class="w-14 h-14 rounded-2xl bg-indigo-50 text-indigo-600 border border-indigo-200 flex items-center justify-center mx-auto mb-4">
+                    <svg class="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                </div>
+                <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-extrabold bg-indigo-100 text-indigo-800 border border-indigo-200">
+                    Cancel Visibility Request
+                </span>
+                <h3 class="text-lg font-extrabold text-slate-900 dark:text-white mt-3">Cancel Request to Super Admin?</h3>
+                <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-300 mt-2 leading-relaxed">
+                    Are you sure you want to withdraw your {{ $modalIsHidePending ? 'Hide-from-Students' : 'Show-to-Students' }} request for <strong>{{ $course->code }} &mdash; {{ $course->name }}</strong>?
+                </p>
+                <div class="mt-6 flex items-center justify-center gap-3">
+                    <button type="button" onclick="closeOccVisibilityConfirmModal()" class="px-5 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold cursor-pointer">
+                        Keep Request
+                    </button>
+                    <button type="button" id="occVisibilityConfirmSubmitBtn" onclick="submitOccVisibilityForm()" class="px-5 py-2.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-extrabold shadow-md shadow-rose-600/20 cursor-pointer disabled:opacity-60">
+                        Yes, Cancel Request
+                    </button>
+                </div>
+            @elseif(!empty($course->is_visible_to_students) && !$modalIsSa)
+                <div class="w-14 h-14 rounded-2xl bg-amber-50 text-amber-600 border border-amber-200 flex items-center justify-center mx-auto mb-4">
+                    <svg class="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21"></path></svg>
+                </div>
+                <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-extrabold bg-amber-100 text-amber-800 border border-amber-200">
+                    Send Hide Request
+                </span>
+                <h3 class="text-lg font-extrabold text-slate-900 dark:text-white mt-3">Request Super Admin to Hide Course?</h3>
+                <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-300 mt-2 leading-relaxed">
+                    Sending this request lets Super Admin review hiding <strong>{{ $course->code }} &mdash; {{ $course->name }}</strong>. Enrolled students will keep seeing this course until Super Admin accepts your hide request.
+                </p>
+                <div class="mt-6 flex items-center justify-center gap-3">
+                    <button type="button" onclick="closeOccVisibilityConfirmModal()" class="px-5 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold cursor-pointer">
+                        Cancel
+                    </button>
+                    <button type="button" id="occVisibilityConfirmSubmitBtn" onclick="submitOccVisibilityForm()" class="px-5 py-2.5 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-xs font-extrabold shadow-md shadow-amber-600/20 cursor-pointer disabled:opacity-60">
+                        Yes, Send Hide Request to Super Admin
+                    </button>
+                </div>
+            @elseif(!empty($course->is_visible_to_students))
                 <div class="w-14 h-14 rounded-2xl bg-amber-50 text-amber-600 border border-amber-200 flex items-center justify-center mx-auto mb-4">
                     <svg class="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21"></path></svg>
                 </div>
@@ -3211,6 +3452,25 @@
                     </button>
                     <button type="button" id="occVisibilityConfirmSubmitBtn" onclick="submitOccVisibilityForm()" class="px-5 py-2.5 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-xs font-extrabold shadow-md shadow-amber-600/20 cursor-pointer disabled:opacity-60">
                         Yes, Hide from Students
+                    </button>
+                </div>
+            @elseif(!$modalIsSa)
+                <div class="w-14 h-14 rounded-2xl bg-indigo-50 text-indigo-600 border border-indigo-200 flex items-center justify-center mx-auto mb-4">
+                    <svg class="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"></path></svg>
+                </div>
+                <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-extrabold bg-indigo-100 text-indigo-800 border border-indigo-200">
+                    Send Publish Request
+                </span>
+                <h3 class="text-lg font-extrabold text-slate-900 dark:text-white mt-3">Request Super Admin Approval?</h3>
+                <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-300 mt-2 leading-relaxed">
+                    Sending this request lets Super Admin review <strong>{{ $course->code }} &mdash; {{ $course->name }}</strong> (steps, materials, and assessments). Once Super Admin accepts, it will become visible to all <strong>{{ $enrolledStudentsCount }}</strong> enrolled {{ Str::plural('student', $enrolledStudentsCount) }}.
+                </p>
+                <div class="mt-6 flex items-center justify-center gap-3">
+                    <button type="button" onclick="closeOccVisibilityConfirmModal()" class="px-5 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold cursor-pointer">
+                        Cancel
+                    </button>
+                    <button type="button" id="occVisibilityConfirmSubmitBtn" onclick="submitOccVisibilityForm()" class="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-extrabold shadow-md shadow-indigo-600/20 cursor-pointer disabled:opacity-60">
+                        Yes, Send Request to Super Admin
                     </button>
                 </div>
             @else
@@ -3233,6 +3493,31 @@
                     </button>
                 </div>
             @endif
+        </div>
+    </div>
+
+    <!-- Super Admin Inline Accept / Decline Confirmation Modal -->
+    <div id="occSaInlineDecisionModal"
+         onclick="if(event.target === this) closeOccSaInlineDecisionModal()"
+         class="fixed inset-0 z-[155] hidden overflow-y-auto bg-slate-900/65 backdrop-blur-xs p-4 sm:p-6 flex items-center justify-center">
+        <div onclick="event.stopPropagation()"
+             class="relative w-full max-w-md my-auto bg-white dark:bg-[#151B23] rounded-3xl shadow-2xl border border-slate-100 dark:border-[#273244] p-6 sm:p-7 text-center">
+            <span id="occSaInlineBadge" class="inline-flex items-center px-3 py-1 rounded-full text-xs font-extrabold"></span>
+            <h3 id="occSaInlineTitle" class="text-lg font-extrabold text-slate-900 dark:text-white mt-3"></h3>
+            <p id="occSaInlineBody" class="text-xs sm:text-sm text-slate-600 dark:text-slate-300 mt-2 leading-relaxed"></p>
+            <input type="text"
+                   id="occSaInlineNoteInput"
+                   maxlength="500"
+                   placeholder="Optional note for requesting faculty..."
+                   class="w-full mt-4 px-3.5 py-2 text-xs border border-slate-300 dark:border-[#273244] bg-white dark:bg-[#1C2128] text-slate-800 dark:text-white rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none">
+            <div class="mt-6 flex items-center justify-center gap-3">
+                <button type="button" onclick="closeOccSaInlineDecisionModal()" class="px-5 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold cursor-pointer">
+                    Cancel
+                </button>
+                <button type="button" id="occSaInlineSubmitBtn" onclick="submitOccSaInlineDecision()" class="px-5 py-2.5 text-white rounded-xl text-xs font-extrabold cursor-pointer">
+                    Confirm
+                </button>
+            </div>
         </div>
     </div>
     @endif

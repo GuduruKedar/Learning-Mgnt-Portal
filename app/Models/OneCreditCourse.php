@@ -21,12 +21,23 @@ class OneCreditCourse extends Model
         'semester',
         'status',
         'is_visible_to_students',
+        'visibility_request_status',
+        'visibility_request_action',
+        'visibility_requested_by',
+        'visibility_requested_at',
+        'visibility_reviewed_by',
+        'visibility_reviewed_at',
+        'visibility_review_note',
+        'visibility_decision_seen_at',
         'created_by',
     ];
 
     protected $casts = [
         'credits' => 'integer',
         'is_visible_to_students' => 'boolean',
+        'visibility_requested_at' => 'datetime',
+        'visibility_reviewed_at' => 'datetime',
+        'visibility_decision_seen_at' => 'datetime',
     ];
 
     public function department()
@@ -37,6 +48,16 @@ class OneCreditCourse extends Model
     public function creator()
     {
         return $this->belongsTo(User::class, 'created_by');
+    }
+
+    public function visibilityRequester()
+    {
+        return $this->belongsTo(User::class, 'visibility_requested_by');
+    }
+
+    public function visibilityReviewer()
+    {
+        return $this->belongsTo(User::class, 'visibility_reviewed_by');
     }
 
     public function faculty()

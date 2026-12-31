@@ -41,6 +41,7 @@ Route::middleware('auth')->group(function () {
         Route::put('/staff/one-credit-courses/{course}/steps/{step}', [\App\Http\Controllers\CourseMaterialController::class, 'updateOneCreditStep'])->name('staff.one_credit_courses.steps.update');
         Route::delete('/staff/one-credit-courses/{course}/steps/{step}', [\App\Http\Controllers\CourseMaterialController::class, 'destroyOneCreditStep'])->name('staff.one_credit_courses.steps.destroy');
         Route::post('/staff/one-credit-courses/{course}/toggle-visibility', [\App\Http\Controllers\CourseMaterialController::class, 'toggleOneCreditVisibility'])->name('staff.one_credit_courses.toggle_visibility');
+        Route::post('/staff/one-credit-courses/{course}/dismiss-visibility-decision', [\App\Http\Controllers\CourseMaterialController::class, 'dismissOneCreditVisibilityDecision'])->name('staff.one_credit_courses.dismiss_visibility_decision');
         Route::post('/staff/materials/analyze-url', [\App\Http\Controllers\CourseMaterialController::class, 'analyzeUrlApi'])->name('staff.materials.analyze_url');
         Route::put('/staff/materials/{material}', [\App\Http\Controllers\CourseMaterialController::class, 'update'])->name('staff.courses.materials.update');
         Route::delete('/staff/materials/{material}', [\App\Http\Controllers\CourseMaterialController::class, 'destroy'])->name('staff.courses.materials.destroy');
@@ -116,6 +117,9 @@ Route::middleware('auth')->group(function () {
         Route::put('/interaction-course/one-credit-courses/{id}', [\App\Http\Controllers\InteractionCourseController::class, 'updateOneCreditCourse'])->name('interaction.one_credit_courses.update');
         Route::delete('/interaction-course/one-credit-courses/{id}', [\App\Http\Controllers\InteractionCourseController::class, 'destroyOneCreditCourse'])->name('interaction.one_credit_courses.destroy');
         Route::get('/interaction-course/one-credit-courses/{id}/details', [\App\Http\Controllers\InteractionCourseController::class, 'courseDetails'])->name('interaction.one_credit_courses.details');
+        Route::get('/interaction-course/one-credit-courses/{id}/publish-review', [\App\Http\Controllers\InteractionCourseController::class, 'publishReviewDetails'])->name('interaction.one_credit_courses.publish_review');
+        Route::post('/interaction-course/one-credit-courses/{id}/visibility-approve', [\App\Http\Controllers\InteractionCourseController::class, 'approveVisibility'])->name('interaction.one_credit_courses.visibility_approve');
+        Route::post('/interaction-course/one-credit-courses/{id}/visibility-reject', [\App\Http\Controllers\InteractionCourseController::class, 'rejectVisibility'])->name('interaction.one_credit_courses.visibility_reject');
 
         // Faculty Enrollment (Super Admin Only)
         Route::get('/interaction-course/one-credit-courses/{id}/faculty', [\App\Http\Controllers\InteractionCourseController::class, 'fetchFacultyCandidates'])->name('interaction.one_credit_courses.faculty.list');

@@ -51,9 +51,15 @@
                         @endif
                         <span>Back to Assignments</span>
                     </a>
-                    <a href="{{ route('staff.courses.index') }}" class="inline-flex items-center gap-1.5 text-slate-600 hover:text-indigo-700 bg-white dark:bg-[#151B23] dark:text-slate-300 dark:border-[#273244] px-3 py-1.5 rounded-lg border border-slate-200 shadow-2xs hover:shadow transition-all">
-                        <span>My Courses</span>
-                    </a>
+                    @if(Auth::user()->role === 'sa')
+                        <a href="{{ route('interaction.one_credit_courses.index') }}" class="inline-flex items-center gap-1.5 text-slate-600 hover:text-indigo-700 bg-white dark:bg-[#151B23] dark:text-slate-300 dark:border-[#273244] px-3 py-1.5 rounded-lg border border-slate-200 shadow-2xs hover:shadow transition-all">
+                            <span>Value Added Courses</span>
+                        </a>
+                    @else
+                        <a href="{{ route('staff.courses.index') }}" class="inline-flex items-center gap-1.5 text-slate-600 hover:text-indigo-700 bg-white dark:bg-[#151B23] dark:text-slate-300 dark:border-[#273244] px-3 py-1.5 rounded-lg border border-slate-200 shadow-2xs hover:shadow transition-all">
+                            <span>My Courses</span>
+                        </a>
+                    @endif
                 </nav>
 
                 <!-- Alert Messages -->

@@ -7,6 +7,47 @@
     // Curate real, meaningful Academic & Portal Notifications (NEVER audit logs like login/logout or server exceptions)
     $notifications = [];
 
+    // 0. Targeted Value Added Course Approval / Decline Responses for Requesting Faculty
+    try {
+        if ($role === 'sta' && \Illuminate\Support\Facades\Schema::hasTable('one_credit_courses')) {
+            $occDecisions = \App\Models\OneCreditCourse::where('visibility_requested_by', $userId)
+                ->whereIn('visibility_request_status', ['approved', 'rejected'])
+                ->whereNull('visibility_decision_seen_at')
+                ->orderByDesc('visibility_reviewed_at')
+                ->take(5)
+                ->get();
+
+            foreach ($occDecisions as $occDec) {
+                $isOk = $occDec->visibility_request_status === 'approved';
+                $isHideAction = ($occDec->visibility_request_action ?? ($occDec->is_visible_to_students ? 'show' : 'hide')) === 'hide';
+                $decTime = $occDec->visibility_reviewed_at ? $occDec->visibility_reviewed_at->diffForHumans(null, true, true) : 'now';
+                $noteSnippet = !empty($occDec->visibility_review_note) ? ' Note: ' . \Illuminate\Support\Str::limit($occDec->visibility_review_note, 60) : '';
+                if ($isHideAction) {
+                    $notifTitle = $isOk ? 'Hide Request Approved' : 'Hide Request Declined';
+                    $notifBody = $isOk
+                        ? "Super Admin approved hiding '{$occDec->code} - {$occDec->name}' from students."
+                        : "Super Admin declined hiding '{$occDec->code} - {$occDec->name}'. Remains visible.";
+                } else {
+                    $notifTitle = $isOk ? 'Show Request Approved' : 'Show Request Declined';
+                    $notifBody = $isOk
+                        ? "Super Admin approved showing '{$occDec->code} - {$occDec->name}'. Now visible to students."
+                        : "Super Admin declined showing '{$occDec->code} - {$occDec->name}'. Remains hidden.";
+                }
+                $notifications[] = [
+                    'id' => 'occ_dec_' . $occDec->id . '_' . ($occDec->visibility_reviewed_at?->timestamp ?? 0),
+                    'title' => $notifTitle,
+                    'message' => $notifBody . $noteSnippet,
+                    'time' => $decTime,
+                    'color' => $isOk ? 'emerald' : 'rose',
+                    'icon' => 'badge-check',
+                    'url' => route('staff.one_credit_courses.materials', ['course' => $occDec->id, 'tab' => 'overview']),
+                    'dismiss_url' => route('staff.one_credit_courses.dismiss_visibility_decision', $occDec->id),
+                    'persistent' => true,
+                ];
+            }
+        }
+    } catch (\Throwable $e) {}
+
     // 1. Recent Course Materials
     try {
         if (\Illuminate\Support\Facades\Schema::hasTable('course_materials')) {
@@ -151,6 +192,8 @@
                 <div 
                     class="notification-item p-3.5 hover:bg-slate-50/80 dark:hover:bg-[#1C2430]/60 transition-colors flex items-start gap-3 group relative" 
                     data-id="{{ $notif['id'] }}"
+                    @if(!empty($notif['persistent'])) data-persistent="1" @endif
+                    @if(!empty($notif['dismiss_url'])) data-dismiss-url="{{ $notif['dismiss_url'] }}" @endif
                 >
                     <!-- Icon Indicator -->
                     <div class="w-8 h-8 rounded-xl shrink-0 flex items-center justify-center text-xs font-bold mt-0.5 shadow-2xs 
@@ -177,10 +220,22 @@
                     <!-- Content -->
                     <div class="flex-1 min-w-0 pr-6">
                         <div class="flex items-center justify-between gap-1.5 mb-0.5">
-                            <p class="text-xs font-bold text-slate-800 dark:text-[#F8FAFC] truncate">{{ $notif['title'] }}</p>
+                            @if(!empty($notif['url']))
+                                <a href="{{ $notif['url'] }}"
+                                   @if(!empty($notif['dismiss_url'])) onclick="markNotifDecisionSeen('{{ $notif['dismiss_url'] }}')" @endif
+                                   class="text-xs font-bold text-slate-800 dark:text-[#F8FAFC] hover:text-indigo-600 dark:hover:text-indigo-400 truncate">{{ $notif['title'] }}</a>
+                            @else
+                                <p class="text-xs font-bold text-slate-800 dark:text-[#F8FAFC] truncate">{{ $notif['title'] }}</p>
+                            @endif
                             <span class="text-[10px] font-semibold text-slate-400 dark:text-slate-500 shrink-0 font-mono">{{ $notif['time'] }}</span>
                         </div>
-                        <p class="text-[11px] text-slate-500 dark:text-[#94A3B8] leading-relaxed break-words">{{ $notif['message'] }}</p>
+                        @if(!empty($notif['url']))
+                            <a href="{{ $notif['url'] }}"
+                               @if(!empty($notif['dismiss_url'])) onclick="markNotifDecisionSeen('{{ $notif['dismiss_url'] }}')" @endif
+                               class="block text-[11px] text-slate-500 dark:text-[#94A3B8] hover:text-slate-700 dark:hover:text-slate-200 leading-relaxed break-words">{{ $notif['message'] }}</a>
+                        @else
+                            <p class="text-[11px] text-slate-500 dark:text-[#94A3B8] leading-relaxed break-words">{{ $notif['message'] }}</p>
+                        @endif
                     </div>
 
                     <!-- Single Item Dismiss Button -->
@@ -283,7 +338,7 @@
         function initNotifications() {
             const cleared = getClearedList();
             if (cleared.includes('__ALL__')) {
-                document.querySelectorAll('#notificationsList .notification-item').forEach(el => el.classList.add('hidden'));
+                document.querySelectorAll('#notificationsList .notification-item:not([data-persistent="1"])').forEach(el => el.classList.add('hidden'));
             } else if (cleared.length > 0) {
                 cleared.forEach(id => {
                     const el = document.querySelector('#notificationsList .notification-item[data-id="' + id + '"]');
@@ -292,6 +347,18 @@
             }
             updateNotificationBadge();
         }
+
+        window.markNotifDecisionSeen = function(url) {
+            if (!url) return;
+            try {
+                const token = document.querySelector('meta[name="csrf-token"]')?.content || @json(csrf_token());
+                fetch(url, {
+                    method: 'POST',
+                    keepalive: true,
+                    headers: { 'X-CSRF-TOKEN': token, 'Accept': 'application/json' }
+                }).catch(() => {});
+            } catch (e) {}
+        };
 
         window.toggleNotificationsDropdown = function(e) {
             e.stopPropagation();
@@ -311,6 +378,9 @@
 
             const items = listEl.querySelectorAll('.notification-item');
             items.forEach(el => {
+                if (el.dataset.dismissUrl) {
+                    window.markNotifDecisionSeen(el.dataset.dismissUrl);
+                }
                 el.classList.add('transition-all', 'duration-200', 'opacity-0', '-translate-x-2');
                 setTimeout(() => el.classList.add('hidden'), 200);
             });
@@ -326,6 +396,9 @@
             if (e) e.stopPropagation();
             const el = document.querySelector('#notificationsList .notification-item[data-id="' + id + '"]');
             if (el) {
+                if (el.dataset.dismissUrl) {
+                    window.markNotifDecisionSeen(el.dataset.dismissUrl);
+                }
                 el.classList.add('transition-all', 'duration-200', 'opacity-0', '-translate-x-2');
                 setTimeout(() => {
                     el.classList.add('hidden');

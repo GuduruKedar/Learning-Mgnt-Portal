@@ -112,77 +112,87 @@
                     </div>
                 </div>
 
-                @if($isOccAssignment && !empty($isOccMastered))
-                    <!-- VALUE ADDED COURSE 100% MASTERY COMPLETION CARD -->
-                    <div class="bg-white rounded-2xl shadow-sm border border-emerald-200 overflow-hidden p-8 text-center">
-                        <div class="w-16 h-16 rounded-2xl bg-emerald-100 text-emerald-600 flex items-center justify-center mx-auto mb-4 border border-emerald-200">
-                            <svg class="w-8 h-8" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"></path></svg>
-                        </div>
-                        <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-extrabold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                            100% Score Achieved
-                        </span>
-                        <h3 class="text-xl font-extrabold text-gray-900 mt-3">Assessment Completed!</h3>
-                        <p class="text-sm text-gray-600 mt-1.5 max-w-md mx-auto">
-                            You scored 100% on this Value Added Course assessment. The next step is now unlocked.
-                        </p>
-                        <div class="mt-6 flex items-center justify-center gap-3">
-                            <a href="{{ $backAssignmentsUrl }}" class="inline-flex items-center gap-2 px-6 py-3 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-xl shadow-md shadow-indigo-600/20 transition-all">
-                                <span>Continue to Course Steps</span>
-                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"></path></svg>
-                            </a>
-                        </div>
-                    </div>
+                @if(($isOccAssignment && !empty($isOccMastered)) || (!$isOccAssignment && $submission))
+                    @if($isOccAssignment)
+                        <!-- VALUE ADDED COURSE 100% MASTERY HEADER & COMPLETED ASSESSMENT VIEW -->
+                        <div class="bg-white rounded-2xl shadow-sm border border-emerald-200 overflow-hidden">
+                            <div class="p-6 sm:p-8 bg-emerald-50/60 border-b border-emerald-100 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                                <div class="flex items-start sm:items-center gap-3.5">
+                                    <div class="w-12 h-12 rounded-2xl bg-emerald-100 text-emerald-600 flex items-center justify-center shrink-0 border border-emerald-200">
+                                        <svg class="w-7 h-7" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"></path></svg>
+                                    </div>
+                                    <div>
+                                        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-emerald-100 text-emerald-800 border border-emerald-200">
+                                            100% Score Achieved
+                                        </span>
+                                        <h3 class="text-lg font-extrabold text-emerald-950 mt-1">Assessment Completed!</h3>
+                                        <p class="text-xs text-emerald-800 mt-0.5">Submitted on {{ $submission->submitted_at->format('M d, Y h:i A') }} &bull; Next step is unlocked.</p>
+                                    </div>
+                                </div>
 
-                @elseif(!$isOccAssignment && $submission)
-                    <!-- RESULT SCORECARD & BREAKDOWN -->
-                    @php
-                        $percentage = ($assignment->max_marks > 0) ? round(($submission->marks_awarded / $assignment->max_marks) * 100) : 0;
-                    @endphp
-                    <div class="bg-white rounded-xl shadow-sm border border-emerald-100 overflow-hidden">
-                        <div class="p-6 bg-emerald-50/60 border-b border-emerald-100 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                            <div class="flex items-center gap-3">
-                                <div class="w-12 h-12 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center shrink-0">
-                                    <svg class="w-7 h-7" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"></path></svg>
-                                </div>
-                                <div>
-                                    <h3 class="text-lg font-extrabold text-emerald-950">MCQ Test Evaluated</h3>
-                                    <p class="text-xs text-emerald-800">Submitted on {{ $submission->submitted_at->format('M d, Y h:i A') }}</p>
-                                </div>
-                            </div>
-                            <div class="flex items-center gap-4">
-                                <div class="text-right">
-                                    <div class="text-3xl font-black text-emerald-700">{{ $submission->marks_awarded }} <span class="text-sm font-semibold text-gray-600">/ {{ $assignment->max_marks }}</span></div>
-                                    <span class="inline-block mt-1 px-3 py-0.5 rounded-full text-xs font-bold {{ $percentage >= 70 ? 'bg-emerald-200 text-emerald-900' : ($percentage >= 40 ? 'bg-amber-200 text-amber-900' : 'bg-red-200 text-red-900') }}">
-                                        Score: {{ $percentage }}%
-                                    </span>
-                                </div>
-                                <div class="no-print border-l border-emerald-200 pl-4">
-                                    <a href="{{ route('student.assignments.download', $assignment->id) }}" class="inline-flex flex-col items-center justify-center px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-xs hover:shadow transition-all group cursor-pointer">
-                                        <div class="flex items-center gap-1.5">
-                                            <svg class="w-4 h-4 text-emerald-100 group-hover:scale-110 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
-                                            <span>Download</span>
-                                        </div>
-                                        <span class="text-[10px] text-emerald-100 font-normal">PDF Report</span>
+                                <div class="flex flex-wrap items-center gap-2.5 shrink-0">
+                                    <a href="{{ route('student.assignments.download', $assignment->id) }}?autodownload=1"
+                                       class="inline-flex items-center gap-2 px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-xs transition-all">
+                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
+                                        <span>Download Clean PDF</span>
+                                    </a>
+                                    <a href="{{ $backAssignmentsUrl }}"
+                                       class="inline-flex items-center gap-1.5 px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold shadow-xs transition-all">
+                                        <span>Course Steps &rarr;</span>
                                     </a>
                                 </div>
                             </div>
-                        </div>
+                    @else
+                        <!-- RESULT SCORECARD & BREAKDOWN -->
+                        @php
+                            $percentage = ($assignment->max_marks > 0) ? round(($submission->marks_awarded / $assignment->max_marks) * 100) : 0;
+                        @endphp
+                        <div class="bg-white rounded-xl shadow-sm border border-emerald-100 overflow-hidden">
+                            <div class="p-6 bg-emerald-50/60 border-b border-emerald-100 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                                <div class="flex items-center gap-3">
+                                    <div class="w-12 h-12 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center shrink-0">
+                                        <svg class="w-7 h-7" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"></path></svg>
+                                    </div>
+                                    <div>
+                                        <h3 class="text-lg font-extrabold text-emerald-950">MCQ Test Evaluated</h3>
+                                        <p class="text-xs text-emerald-800">Submitted on {{ $submission->submitted_at->format('M d, Y h:i A') }}</p>
+                                    </div>
+                                </div>
+                                <div class="flex items-center gap-4">
+                                    <div class="text-right">
+                                        <div class="text-3xl font-black text-emerald-700">{{ $submission->marks_awarded }} <span class="text-sm font-semibold text-gray-600">/ {{ $assignment->max_marks }}</span></div>
+                                        <span class="inline-block mt-1 px-3 py-0.5 rounded-full text-xs font-bold {{ $percentage >= 70 ? 'bg-emerald-200 text-emerald-900' : ($percentage >= 40 ? 'bg-amber-200 text-amber-900' : 'bg-red-200 text-red-900') }}">
+                                            Score: {{ $percentage }}%
+                                        </span>
+                                    </div>
+                                    <div class="no-print border-l border-emerald-200 pl-4">
+                                        <a href="{{ route('student.assignments.download', $assignment->id) }}" class="inline-flex flex-col items-center justify-center px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-xs hover:shadow transition-all group cursor-pointer">
+                                            <div class="flex items-center gap-1.5">
+                                                <svg class="w-4 h-4 text-emerald-100 group-hover:scale-110 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
+                                                <span>Download</span>
+                                            </div>
+                                            <span class="text-[10px] text-emerald-100 font-normal">PDF Report</span>
+                                        </a>
+                                    </div>
+                                </div>
+                            </div>
 
-                        <!-- Stat Badges -->
-                        <div class="grid grid-cols-3 gap-3 p-4 bg-gray-50/50 border-b border-gray-100 text-center text-xs">
-                            <div class="bg-white p-3 rounded-lg border border-gray-200 shadow-sm">
-                                <span class="text-emerald-700 font-bold block text-lg">{{ $correctCount }}</span>
-                                <span class="text-gray-500 font-semibold">Correct Answers</span>
+                            <!-- Stat Badges -->
+                            <div class="grid grid-cols-3 gap-3 p-4 bg-gray-50/50 border-b border-gray-100 text-center text-xs">
+                                <div class="bg-white p-3 rounded-lg border border-gray-200 shadow-sm">
+                                    <span class="text-emerald-700 font-bold block text-lg">{{ $correctCount }}</span>
+                                    <span class="text-gray-500 font-semibold">Correct Answers</span>
+                                </div>
+                                <div class="bg-white p-3 rounded-lg border border-gray-200 shadow-sm">
+                                    <span class="text-red-600 font-bold block text-lg">{{ $incorrectCount }}</span>
+                                    <span class="text-gray-500 font-semibold">Incorrect Answers</span>
+                                </div>
+                                <div class="bg-white p-3 rounded-lg border border-gray-200 shadow-sm">
+                                    <span class="text-gray-600 font-bold block text-lg">{{ $unattemptedCount }}</span>
+                                    <span class="text-gray-500 font-semibold">Unattempted</span>
+                                </div>
                             </div>
-                            <div class="bg-white p-3 rounded-lg border border-gray-200 shadow-sm">
-                                <span class="text-red-600 font-bold block text-lg">{{ $incorrectCount }}</span>
-                                <span class="text-gray-500 font-semibold">Incorrect Answers</span>
-                            </div>
-                            <div class="bg-white p-3 rounded-lg border border-gray-200 shadow-sm">
-                                <span class="text-gray-600 font-bold block text-lg">{{ $unattemptedCount }}</span>
-                                <span class="text-gray-500 font-semibold">Unattempted</span>
-                            </div>
-                        </div>
+                    @endif
 
                         <!-- Question by Question Review -->
                         <div class="p-6 sm:p-8 space-y-6">
@@ -830,15 +840,20 @@
                     Congratulations! You scored <strong>100%</strong> on this assessment. You can now proceed to the next step.
                 </p>
 
-                <div class="mt-6 flex flex-col sm:flex-row items-center justify-center gap-2.5">
+                <div class="mt-6 flex flex-col sm:flex-row items-center justify-center gap-2.5 flex-wrap">
+                    <a href="{{ route('student.assignments.download', $assignment->id) }}?autodownload=1"
+                       class="w-full sm:w-auto px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-md shadow-emerald-600/20 transition-all text-center inline-flex items-center justify-center gap-1.5">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
+                        <span>Download PDF</span>
+                    </a>
                     <a href="{{ $backAssignmentsUrl }}"
-                       class="w-full sm:w-auto px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold shadow-md shadow-indigo-600/20 transition-all text-center">
+                       class="w-full sm:w-auto px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold shadow-md shadow-indigo-600/20 transition-all text-center">
                         Go to Course Steps &rarr;
                     </a>
                     <button type="button"
                             onclick="document.getElementById('occMasteredScoreModal')?.remove()"
-                            class="w-full sm:w-auto px-5 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold transition-colors cursor-pointer">
-                        Close
+                            class="w-full sm:w-auto px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold transition-colors cursor-pointer">
+                        View Assessment
                     </button>
                 </div>
             </div>

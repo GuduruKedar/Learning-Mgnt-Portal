@@ -9,25 +9,33 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
     <link rel="stylesheet" href="{{ asset('css/reports.css') }}">
 </head>
-<body class="bg-gray-100 text-gray-800 antialiased min-h-screen py-6 px-4 sm:px-6 lg:px-8">
+@php
+    $effCourse = $assignment->effective_course;
+    $backCourseFilter = $assignment->one_credit_course_id ? 'occ-' . $assignment->one_credit_course_id : $assignment->course_id;
+    $isEmbeddedReport = request()->boolean('embedded');
+@endphp
+<body class="bg-gray-100 text-gray-800 antialiased min-h-screen {{ $isEmbeddedReport ? 'py-4 px-3 sm:px-5' : 'py-6 px-4 sm:px-6 lg:px-8' }}">
 
     <!-- Action Toolbar (Hidden during Print) -->
-    <div class="no-print max-w-4xl mx-auto mb-6 flex flex-wrap items-center justify-between gap-3 bg-white p-4 rounded-2xl shadow-sm border border-gray-200">
+    <div class="no-print max-w-4xl mx-auto mb-5 flex flex-wrap items-center {{ $isEmbeddedReport ? 'justify-between' : 'justify-between' }} gap-3 bg-white p-3.5 sm:p-4 rounded-2xl shadow-sm border border-gray-200">
+        @if(!$isEmbeddedReport)
         <div class="flex items-center gap-3">
             <a href="{{ route('student.assignments.show', $assignment->id) }}" class="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold text-gray-700 bg-gray-100 hover:bg-gray-200 rounded-xl transition-colors">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"></path></svg>
                 Back to Assignment
             </a>
-            @php
-                $effCourse = $assignment->effective_course;
-                $backCourseFilter = $assignment->one_credit_course_id ? 'occ-' . $assignment->one_credit_course_id : $assignment->course_id;
-            @endphp
-            <a href="{{ route('student.assignments.index', ['course_id' => $backCourseFilter]) }}" class="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 rounded-xl transition-colors">
+            <a href="{{ $assignment->one_credit_course_id ? route('student.one_credit_courses.materials', $assignment->one_credit_course_id) : route('student.assignments.index', ['course_id' => $backCourseFilter]) }}" class="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 rounded-xl transition-colors">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 10h16M4 14h16M4 18h16"></path></svg>
-                {{ $effCourse?->name ?? 'Course' }} Assignments
+                {{ $assignment->one_credit_course_id ? 'Course Steps' : ($effCourse?->name ?? 'Course') . ' Assignments' }}
             </a>
         </div>
+        @else
+        <div class="flex items-center gap-2 text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-1.5 rounded-xl">
+            <span>&#10003; Completed Assessment Report ({{ $percentage }}%)</span>
+        </div>
+        @endif
 
+        @if(!$isEmbeddedReport)
         <div class="flex items-center gap-2">
             <button onclick="downloadAsPDF()" id="downloadBtn" class="inline-flex items-center gap-2 px-5 py-2.5 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl shadow-sm hover:shadow transition-all cursor-pointer">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
@@ -38,6 +46,7 @@
                 <span>Print</span>
             </button>
         </div>
+        @endif
     </div>
 
     <!-- Printable Report Container -->
@@ -225,9 +234,15 @@
         function downloadAsPDF() {
             const element = document.getElementById('reportContainer');
             const btn = document.getElementById('downloadBtn');
-            const originalText = btn.innerHTML;
-            btn.innerHTML = `<span>Generating PDF...</span>`;
-            
+            const originalText = btn ? btn.innerHTML : '';
+
+            if (typeof html2pdf === 'undefined') {
+                window.print();
+                return;
+            }
+
+            if (btn) btn.innerHTML = `<span>Generating PDF...</span>`;
+
             const opt = {
                 margin:       [8, 8, 8, 8],
                 filename:     '{{ Str::slug(($effCourse?->code ?? "course") . "_" . $assignment->title . "_" . $user->username) }}.pdf',
@@ -237,13 +252,20 @@
             };
 
             html2pdf().set(opt).from(element).save().then(() => {
-                btn.innerHTML = originalText;
+                if (btn) btn.innerHTML = originalText;
             }).catch(err => {
                 console.error(err);
-                btn.innerHTML = originalText;
+                if (btn) btn.innerHTML = originalText;
                 window.print();
             });
         }
+
+        document.addEventListener('DOMContentLoaded', function() {
+            const params = new URLSearchParams(window.location.search);
+            if (params.get('autodownload') === '1') {
+                setTimeout(downloadAsPDF, 450);
+            }
+        });
     </script>
 
 </body>

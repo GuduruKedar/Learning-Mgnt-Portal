@@ -33,8 +33,15 @@ class DashboardController extends Controller
             $totalCivil = $stats['totalCivil'];
             $totalCourses = $stats['totalCourses'];
             $totalDepartments = $stats['totalDepartments'];
+            $oneCreditCourses = \App\Models\OneCreditCourse::with(['department', 'visibilityRequester.profile.department'])
+                ->withCount(['faculty', 'students', 'materials', 'assignments', 'steps'])
+                ->latest('id')
+                ->get();
+            $pendingOccRequests = $oneCreditCourses
+                ->where('visibility_request_status', 'pending')
+                ->values();
             
-            return view('dashboard', compact('admin', 'totalUsers', 'coordinators', 'totalCoordinators', 'totalStaff', 'recentStaff', 'totalStudents', 'recentStudents', 'totalCivil', 'totalCourses', 'totalDepartments'));
+            return view('dashboard', compact('admin', 'totalUsers', 'coordinators', 'totalCoordinators', 'totalStaff', 'recentStaff', 'totalStudents', 'recentStudents', 'totalCivil', 'totalCourses', 'totalDepartments', 'oneCreditCourses', 'pendingOccRequests'));
             
         } elseif ($role === 'ssh_admin') {
             // SSH Department (Sciences & Humanities / First Year Directorate) Dashboard

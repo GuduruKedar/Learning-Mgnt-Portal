@@ -227,6 +227,8 @@ class CourseMaterialController extends Controller
             'faculty.profile',
             'enrollments.profile.department',
             'enrollments.profile.program',
+            'visibilityRequester.profile.department',
+            'visibilityReviewer.profile',
         ])->findOrFail($course_id);
 
         $isAssigned = $course->faculty->contains($user->id);
@@ -419,22 +421,96 @@ class CourseMaterialController extends Controller
     }
 
     /**
-     * Toggle whether an assigned Value Added Course is visible to enrolled students.
+     * Request or toggle student visibility for a Value Added Course.
+     * Faculty submissions create a pending Super Admin approval request instead of publishing directly.
      */
-    public function toggleOneCreditVisibility($course_id)
+    public function toggleOneCreditVisibility(Request $request, $course_id)
     {
-        $course = $this->authorizeOneCreditCourseAccess(Auth::user(), $course_id);
+        $user = Auth::user();
+        $course = $this->authorizeOneCreditCourseAccess($user, $course_id);
+        $action = (string) $request->input('action', '');
 
-        $course->is_visible_to_students = !$course->is_visible_to_students;
-        $course->save();
+        if ($user->role === 'sa') {
+            $newVisibility = !$course->is_visible_to_students;
+            $course->is_visible_to_students = $newVisibility;
+            $course->visibility_request_status = 'approved';
+            $course->visibility_request_action = $newVisibility ? 'show' : 'hide';
+            $course->visibility_reviewed_by = $user->id;
+            $course->visibility_reviewed_at = now();
+            $course->visibility_review_note = null;
+            $course->visibility_decision_seen_at = null;
+            $course->save();
 
-        $msg = $course->is_visible_to_students
-            ? "Course '{$course->code} - {$course->name}' is now visible to enrolled students."
-            : "Course '{$course->code} - {$course->name}' is now hidden from students.";
+            $msg = $newVisibility
+                ? "Course '{$course->code} - {$course->name}' is now published and visible to enrolled students."
+                : "Course '{$course->code} - {$course->name}' is now hidden from students.";
+        } elseif ($action === 'cancel' && $course->visibility_request_status === 'pending') {
+            $wasHide = ($course->visibility_request_action ?? 'show') === 'hide';
+            $course->visibility_request_status = 'none';
+            $course->visibility_decision_seen_at = null;
+            $course->save();
+
+            $msg = $wasHide
+                ? "Hide-from-students request for '{$course->code} - {$course->name}' has been cancelled."
+                : "Show-to-students request for '{$course->code} - {$course->name}' has been cancelled.";
+        } else {
+            $requestedAction = $course->is_visible_to_students ? 'hide' : 'show';
+            $course->visibility_request_status = 'pending';
+            $course->visibility_request_action = $requestedAction;
+            $course->visibility_requested_by = $user->id;
+            $course->visibility_requested_at = now();
+            $course->visibility_reviewed_by = null;
+            $course->visibility_reviewed_at = null;
+            $course->visibility_review_note = null;
+            $course->visibility_decision_seen_at = null;
+            $course->save();
+
+            $requesterName = trim(($user->profile?->first_name ?? '') . ' ' . ($user->profile?->last_name ?? '')) ?: $user->username;
+            $actionDesc = $requestedAction === 'hide'
+                ? "requested to hide Value Added Course '{$course->code} - {$course->name}' from enrolled students."
+                : "requested to show Value Added Course '{$course->code} - {$course->name}' to enrolled students.";
+
+            \App\Services\ActivityLogger::log(
+                'one_credit_visibility_requested',
+                $requestedAction === 'hide' ? 'Value Added Course Hide Requested' : 'Value Added Course Show Requested',
+                'Interaction Course',
+                "Faculty {$requesterName} ({$user->username}) {$actionDesc}",
+                'info',
+                [
+                    'entity_type' => 'OneCreditCourse',
+                    'entity_id'   => $course->id,
+                    'entity_name' => "{$course->code} - {$course->name}",
+                ]
+            );
+
+            $msg = $requestedAction === 'hide'
+                ? "Hide request sent to Super Admin! '{$course->code} - {$course->name}' will be hidden from students once Super Admin accepts."
+                : "Show request sent to Super Admin! '{$course->code} - {$course->name}' will become visible to enrolled students once Super Admin accepts.";
+        }
 
         return redirect()
             ->route('staff.one_credit_courses.materials', ['course' => $course->id, 'tab' => 'overview'])
             ->with('success', $msg);
+    }
+
+    /**
+     * Dismiss / mark as read a Super Admin visibility decision notification for the requesting faculty.
+     */
+    public function dismissOneCreditVisibilityDecision(Request $request, $course_id)
+    {
+        $user = Auth::user();
+        $course = $this->authorizeOneCreditCourseAccess($user, $course_id);
+
+        if ((int) $course->visibility_requested_by === (int) $user->id) {
+            $course->visibility_decision_seen_at = now();
+            $course->save();
+        }
+
+        if ($request->expectsJson()) {
+            return response()->json(['success' => true]);
+        }
+
+        return back();
     }
 
     /**

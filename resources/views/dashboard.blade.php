@@ -170,6 +170,41 @@
                     </a>
                 </div>
 
+                <!-- Value Added Courses Directory (Same Course Cards & Hub Access as Faculty) -->
+                @php $saOccCourses = $oneCreditCourses ?? collect(); @endphp
+                @include('partials.occ_pending_requests_banner', ['pendingRequests' => $pendingOccRequests ?? collect()])
+
+                <div class="space-y-4">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div>
+                            <h2 class="text-xl font-bold text-slate-900 dark:text-white tracking-tight flex items-center gap-2">
+                                <span>Value Added Courses</span>
+                                <span class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-purple-50 dark:bg-purple-900/40 text-purple-700 dark:text-purple-300 border border-purple-200/80 dark:border-purple-800">{{ $saOccCourses->count() }}</span>
+                            </h2>
+                            <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Access materials, assessments, 8-step course structure, and student visibility controls</p>
+                        </div>
+
+                        <a href="{{ route('interaction.one_credit_courses.index') }}" class="btn-theme-ghost inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold transition-all duration-150 shrink-0 self-start sm:self-auto group">
+                            <span>Manage Value Added Courses</span>
+                            <svg class="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"></path></svg>
+                        </a>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+                        @forelse($saOccCourses as $occ)
+                            @include('partials.one_credit_course_card', ['occ' => $occ, 'showSuperAdminFooter' => false])
+                        @empty
+                            <div class="col-span-full bg-white dark:bg-[#151B23] rounded-xl shadow-2xs border border-slate-200 dark:border-slate-800 p-8 text-center">
+                                <p class="text-sm font-bold text-slate-700 dark:text-slate-200">No Value Added Courses Created Yet</p>
+                                <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Create a Value Added Course to upload materials, build steps, and manage assessments.</p>
+                                <a href="{{ route('interaction.one_credit_courses.index') }}" class="mt-4 inline-flex items-center gap-1.5 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold shadow-xs">
+                                    + Go to Value Added Courses
+                                </a>
+                            </div>
+                        @endforelse
+                    </div>
+                </div>
+
                 <!-- Recent Coordinators - Executive High-Impact Table -->
                 <div class="bg-white dark:bg-[#151B23] rounded-2xl shadow-sm border border-slate-200/80 dark:border-[#273244] overflow-hidden">
                     <div class="px-6 py-5 border-b border-slate-100 dark:border-[#273244] bg-white dark:bg-[#151B23] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -459,6 +494,7 @@
 
 
     @include('partials.coordinator_details_modal')
+    @include('partials.occ_publish_review_modal')
 
     <script>        if (typeof window.initLMSUI === 'function') {
             window.initLMSUI();

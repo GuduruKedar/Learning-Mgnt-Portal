@@ -324,9 +324,13 @@
                                                                 </p>
                                                             </div>
                                                             @if($isSubMastered)
-                                                                <a href="{{ route('student.assignments.show', $sAssign->id) }}" class="px-3 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl shrink-0">
-                                                                    Completed (100%)
-                                                                </a>
+                                                                <button type="button"
+                                                                    data-assess-url="{{ route('student.assignments.download', $sAssign->id) }}?embedded=1"
+                                                                    data-assess-title="{{ $sAssign->title }}"
+                                                                    onclick="openOccAssessmentViewerFromButton(this)"
+                                                                    class="px-3 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-xl shrink-0 cursor-pointer">
+                                                                    View
+                                                                </button>
                                                             @else
                                                                 <span class="occ-step-assess-locked-{{ $sNum }} {{ $allMatDone ? 'hidden' : '' }} inline-flex items-center gap-1.5 px-3 py-2 bg-amber-100 text-amber-800 border border-amber-200 text-xs font-bold rounded-xl shrink-0">
                                                                     <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"></path></svg>
@@ -1223,10 +1227,7 @@
                 targetCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
             }
         };
-        window.openOccMaterialViewerFromButton = function(btn) {
-            if (!btn) return;
-            const url = btn.getAttribute('data-view-url');
-            const title = btn.getAttribute('data-view-title') || 'Study Material';
+        window.openOccInPageModal = function(url, title) {
             if (!url) return;
 
             const modal = document.getElementById('occMaterialViewerModal');
@@ -1235,11 +1236,27 @@
             const loading = document.getElementById('occMaterialViewerLoading');
             if (!modal || !frame) return;
 
-            if (titleEl) titleEl.textContent = title;
+            if (titleEl) titleEl.textContent = title || 'Preview';
             if (loading) loading.classList.remove('hidden');
             frame.src = url;
             modal.classList.remove('hidden');
             document.body.classList.add('overflow-hidden');
+        };
+
+        window.openOccMaterialViewerFromButton = function(btn) {
+            if (!btn) return;
+            window.openOccInPageModal(
+                btn.getAttribute('data-view-url'),
+                btn.getAttribute('data-view-title') || 'Study Material'
+            );
+        };
+
+        window.openOccAssessmentViewerFromButton = function(btn) {
+            if (!btn) return;
+            window.openOccInPageModal(
+                btn.getAttribute('data-assess-url'),
+                (btn.getAttribute('data-assess-title') || 'Assessment') + ' — Completed Report'
+            );
         };
 
         const OCC_CSRF_TOKEN = @json(csrf_token());

@@ -102,6 +102,8 @@
                     </div>
                 </div>
 
+                @include('partials.occ_pending_requests_banner', ['pendingRequests' => $pendingPublishRequests ?? collect()])
+
                 <!-- ================================================================ -->
                 <!-- SECTION 1: VALUE ADDED COURSES DIRECTORY -->
                 <!-- ================================================================ -->
@@ -135,13 +137,53 @@
                             </button>
                         </div>
 
-                        <div id="courseCountSummary" class="text-xs font-semibold text-slate-500 shrink-0">
-                            Showing <span class="font-bold text-slate-900">{{ $courses->count() }}</span> of {{ $courses->count() }} {{ Str::plural('course', $courses->count()) }}
+                        <div class="flex items-center gap-3 shrink-0 flex-wrap">
+                            <div class="inline-flex p-1 bg-white rounded-xl border border-slate-200 shadow-2xs">
+                                <button type="button" onclick="setOccDirectoryViewMode('cards')" id="occViewBtnCards" class="px-3 py-1 rounded-lg text-xs font-bold bg-indigo-50 text-indigo-700 border border-indigo-200 transition-all cursor-pointer flex items-center gap-1.5">
+                                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"></path></svg>
+                                    <span>Cards</span>
+                                </button>
+                                <button type="button" onclick="setOccDirectoryViewMode('table')" id="occViewBtnTable" class="px-3 py-1 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition-all cursor-pointer flex items-center gap-1.5">
+                                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M3 14h18m-9-4v8m-7 0h14a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"></path></svg>
+                                    <span>Table</span>
+                                </button>
+                            </div>
+
+                            <div id="courseCountSummary" class="text-xs font-semibold text-slate-500 shrink-0">
+                                Showing <span class="font-bold text-slate-900">{{ $courses->count() }}</span> of {{ $courses->count() }} {{ Str::plural('course', $courses->count()) }}
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Courses Cards Grid (Default - Matches Faculty Value Added Course Cards) -->
+                    <div id="coursesCardsWrapper" class="p-5 sm:p-6 bg-slate-50/40">
+                        <div id="coursesCardsGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+                            @forelse($courses as $course)
+                                @include('partials.one_credit_course_card', ['occ' => $course, 'showSuperAdminFooter' => true])
+                            @empty
+                                <div class="col-span-full py-12 text-center bg-white rounded-2xl border border-slate-200">
+                                    <div class="w-14 h-14 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center mx-auto mb-3 border border-indigo-100">
+                                        <svg class="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"></path></svg>
+                                    </div>
+                                    <h3 class="text-sm font-extrabold text-slate-800">No Value Added Courses Created Yet</h3>
+                                    <p class="text-xs text-slate-500 mt-1">Create your first Value Added Course to start enrolling faculty and students.</p>
+                                    <button type="button"
+                                            onclick="openCreateCourseModal()"
+                                            class="mt-4 inline-flex items-center gap-1.5 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold shadow-xs cursor-pointer">
+                                        <span>+ Create 1st Value Added Course</span>
+                                    </button>
+                                </div>
+                            @endforelse
+                        </div>
+
+                        <div id="noMatchCoursesCards" class="hidden py-12 text-center text-xs font-semibold text-slate-500 bg-white rounded-2xl border border-slate-200 mt-4">
+                            No courses match your search or filters.
+                            <button type="button" onclick="resetCourseFilters()" class="ml-1 text-indigo-600 font-bold hover:underline cursor-pointer">Reset Filters</button>
                         </div>
                     </div>
 
                     <!-- Courses Table -->
-                    <div class="w-full overflow-x-auto">
+                    <div id="coursesTableWrapper" class="hidden w-full overflow-x-auto">
                         <table class="w-full text-left border-collapse">
                             <thead>
                                 <tr class="border-b border-slate-200/80 bg-slate-50/75 text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
@@ -1131,29 +1173,56 @@
         }
 
         // ==========================================
-        // COURSES TABLE FILTERING
+        // COURSES CARDS & TABLE VIEW + FILTERING
         // ==========================================
+        function setOccDirectoryViewMode(mode) {
+            const cardsWrap = document.getElementById('coursesCardsWrapper');
+            const tableWrap = document.getElementById('coursesTableWrapper');
+            const btnCards = document.getElementById('occViewBtnCards');
+            const btnTable = document.getElementById('occViewBtnTable');
+            const isCards = mode !== 'table';
+
+            if (cardsWrap) cardsWrap.classList.toggle('hidden', !isCards);
+            if (tableWrap) tableWrap.classList.toggle('hidden', isCards);
+
+            const activeCls = 'px-3 py-1 rounded-lg text-xs font-bold bg-indigo-50 text-indigo-700 border border-indigo-200 transition-all cursor-pointer flex items-center gap-1.5';
+            const inactiveCls = 'px-3 py-1 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 border border-transparent transition-all cursor-pointer flex items-center gap-1.5';
+            if (btnCards) btnCards.className = isCards ? activeCls : inactiveCls;
+            if (btnTable) btnTable.className = !isCards ? activeCls : inactiveCls;
+        }
+
         function filterCoursesTable() {
             const search = (document.getElementById('courseSearchInput')?.value || '').trim().toLowerCase();
             const status = (document.getElementById('courseStatusFilter')?.value || 'all').toLowerCase();
             const rows = document.querySelectorAll('.occ-course-row');
-            const total = rows.length;
+            const cards = document.querySelectorAll('.occ-course-card');
+            const total = Math.max(rows.length, cards.length);
             let visible = 0;
 
-            rows.forEach(row => {
-                const matchSearch = !search || (row.dataset.code || '').includes(search) || (row.dataset.name || '').includes(search);
-                const matchStatus = status === 'all' || (row.dataset.status || '') === status;
+            const matchesFilter = (el) => {
+                const matchSearch = !search || (el.dataset.code || '').includes(search) || (el.dataset.name || '').includes(search);
+                const matchStatus = status === 'all' || (el.dataset.status || '') === status;
+                return matchSearch && matchStatus;
+            };
 
-                if (matchSearch && matchStatus) {
-                    row.style.display = '';
-                    visible++;
-                } else {
-                    row.style.display = 'none';
-                }
+            rows.forEach(row => {
+                const ok = matchesFilter(row);
+                row.style.display = ok ? '' : 'none';
+                if (ok) visible++;
             });
+
+            let visibleCards = 0;
+            cards.forEach(card => {
+                const ok = matchesFilter(card);
+                card.style.display = ok ? '' : 'none';
+                if (ok) visibleCards++;
+            });
+            if (cards.length > 0) visible = visibleCards;
 
             const noMatch = document.getElementById('noMatchCoursesRow');
             if (noMatch) noMatch.classList.toggle('hidden', visible > 0 || total === 0);
+            const noMatchCards = document.getElementById('noMatchCoursesCards');
+            if (noMatchCards) noMatchCards.classList.toggle('hidden', visibleCards > 0 || total === 0);
 
             const resetBtn = document.getElementById('courseResetBtn');
             const active = search.length > 0 || status !== 'all';
@@ -1199,6 +1268,10 @@
                 badge.dataset.count = courseCount;
                 badge.innerHTML = `<span>${courseCount}</span><span>Faculty</span>`;
             }
+            const cardBadge = document.getElementById(`course-card-faculty-badge-${courseId}`);
+            if (cardBadge) {
+                cardBadge.innerHTML = `<span>${courseCount}</span><span>Faculty</span>`;
+            }
             const sBadge = document.getElementById('facSectionEnrolledCount');
             if (sBadge) sBadge.innerText = `${courseCount} Enrolled`;
             if (typeof distinctCount === 'number') {
@@ -1212,6 +1285,10 @@
             if (badge) {
                 badge.dataset.count = courseCount;
                 badge.innerHTML = `<span>${courseCount}</span><span>${courseCount === 1 ? 'Student' : 'Students'}</span>`;
+            }
+            const cardCount = document.getElementById(`course-card-students-count-${courseId}`);
+            if (cardCount) {
+                cardCount.innerText = String(courseCount);
             }
             const sBadge = document.getElementById('stuSectionEnrolledCount');
             if (sBadge) sBadge.innerText = `${courseCount} Enrolled`;
@@ -2080,5 +2157,7 @@
             }
         }
     </script>
+
+    @include('partials.occ_publish_review_modal')
 </body>
 </html>
